@@ -50,6 +50,8 @@
     .status-note[data-kind="error"] { color: var(--danger); font-weight: 700; }
     .status-note[data-kind="ok"] { color: #166534; }
     .status-note[data-kind="warning"] { color: #92400e; }
+    .draft-access-notice { margin: 0 0 14px; padding: 14px; background: #fff7ed; color: #9a3412; border: 2px solid #fdba74; border-radius: 9px; }
+    .draft-access-notice p { margin: 6px 0 10px; font-size: 14px; }
     .card { border: 1px solid var(--border); background: var(--card); border-radius: var(--radius); margin-bottom: 13px; }
     details.kopfdaten, details.fussdaten { padding: 14px 16px; }
     details > summary { font-size: 16px; font-weight: 700; cursor: pointer; padding: 11px 0; min-height: 46px; }
@@ -169,6 +171,7 @@
     .meta-cell p { font-size: 8.5pt; margin: .4mm 0; }
     .doc-header .title-cell { text-align: center; }
     .aa-sheet .doc-main-title { font-size: 15pt; font-weight: 700; margin: 0 0 1mm; line-height: 1.14; }
+    .aa-sheet .doc-draft-label { color: #b91c1c; font-size: 8.5pt; font-weight: 700; margin: .7mm 0 0; line-height: 1.1; }
     .aa-sheet .doc-subtitle { font-size: 11pt; font-weight: 700; line-height: 1.16; }
     .doc-logo { display: block; object-fit: contain; margin: auto; }
     .doc-company-fallback { text-align: center; font-size: 8.5pt; font-weight: 700; }
@@ -226,7 +229,7 @@
       html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
       body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       .app-shell { max-width: none; margin: 0; padding: 0; }
-      .app-header, .toolbar, .status-note, #editorPanel, .preview-toolbar, .preview-message, .measure-bin, #initialLoading { display: none !important; }
+      .app-header, .toolbar, .status-note, .draft-access-notice, #editorPanel, .preview-toolbar, .preview-message, .measure-bin, #initialLoading { display: none !important; }
       #previewPanel { display: block !important; }
       body:not([data-print-ready="true"]) #previewPanel { display: none !important; }
       body:not([data-print-ready="true"]) #printFallback { display: block; padding: 15mm; color: #000; }

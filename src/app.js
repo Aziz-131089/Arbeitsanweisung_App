@@ -1,5 +1,5 @@
 async function restorePreviousDraft(source) {
-  if(!ready||busy)return;
+  if(!ready||busy||!draftWritable)return;
   setBusy(true);
   try{
     await readPreviousDrafts();
@@ -9,35 +9,28 @@ async function restorePreviousDraft(source) {
     const label=source==='v1'?'GitHub-Version V1':'Testversion V2';
     if(!confirm('Den aktuellen Entwurf durch eine Kopie aus der '+label+' ersetzen? Der alte Entwurf bleibt erhalten.'))return;
     setStatus('Älterer Entwurf wird übernommen …');
-    await adoptDraft(normalized,'Entwurf aus der '+label+' übernommen. Ursprünglicher Entwurf unverändert.');
+    await replaceDraftSafely(normalized,'Entwurf aus der '+label+' übernommen. Ursprünglicher Entwurf unverändert.');
   }catch(e){setStatus(e.message,'error');}
   finally{updatePreviousDraftControls();setBusy(false);}
 }
 
 async function entwurfZuruecksetzen() {
-  if (!ready || busy) return;
-  if (!confirm('Eine neue Arbeitsanweisung beginnen? Der bisherige Entwurf wird ersetzt. Falls du ihn später weiterbearbeiten möchtest, sichere ihn zuerst als JSON. Unternehmen, Logo, Verteiler, Ersteller und Bildgröße werden übernommen.')) return;
+  if (!ready || busy || !draftWritable) return;
+  if (!confirm('Eine neue Arbeitsanweisung beginnen? Der bisherige Entwurf wird automatisch als Rückfallsicherung gespeichert. Unternehmen, Logo, Verteiler, Ersteller und Bildgröße werden übernommen.')) return;
   setBusy(true);
   if (recognition) {try{recognition.abort();}catch(_){}}
   try{
     await Promise.allSettled([...Object.values(bildStatus).map(st=>st.pending).filter(Boolean),...(logoPending?[logoPending]:[])]);
-    const previous=collectStand(), wasProtected=storageProtected, next=defaultStand(false);
+    const previous=collectStand(), next=defaultStand(false);
     next.docFirma=previous.docFirma;
     next.logoDataUrl=previous.logoDataUrl;
     next.verteiler=previous.verteiler;
     next.verteilerAlt=previous.verteilerAlt;
     next.erstelltDurch=previous.erstelltDurch;
     next.docBildgroesse=previous.docBildgroesse;
-    if(await adoptDraft(next,'Neue AA begonnen und lokal gespeichert. Unternehmensdaten bleiben erhalten.')){
+    if(await replaceDraftSafely(next,'Neue AA begonnen und lokal gespeichert. Der vorherige Entwurf ist als Rückfallsicherung verfügbar.',previous)){
       $('kopfDetails').open=true;
       $('fussDetails').open=false;
-    }else{
-      // Never discard the visible working draft when the replacement could
-      // not be written to either storage backend.
-      storageProtected=wasProtected;
-      applyStand(previous); showPanel('edit',true);
-      dirty=true;
-      setStatus('Neue AA konnte nicht gespeichert werden. Der bisherige Entwurf bleibt geöffnet. Bitte als JSON sichern.','error');
     }
   }finally{setBusy(false);}
 }
@@ -82,6 +75,9 @@ function bindUI() {
     fitPreview();
   });
   $('backupBtn').addEventListener('click',()=>{void backupDraft();});
+  $('conflictBackupBtn').addEventListener('click',()=>{void backupDraft();});
+  $('retryDraftBtn').addEventListener('click',()=>{if(!dirty||confirm('Neu laden? Nicht gesicherte Änderungen in diesem Fenster gehen dabei verloren. Sichere sie vorher als JSON.'))window.location.reload();});
+  $('recoveryBtn').addEventListener('click',downloadRecovery);
   $('restoreBtn').addEventListener('click',()=>$('restoreFile').click());
   $('restoreFile').addEventListener('change',event=>{void importDraft(event);});
   $('legacyV1Btn').addEventListener('click',()=>{void restorePreviousDraft('v1');});
@@ -97,7 +93,7 @@ function bindUI() {
   document.addEventListener('change',flushPendingDraft);
   document.addEventListener('focusout',()=>{if(saveTimer!==null)flushPendingDraft();});
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushPendingDraft();});
-  window.addEventListener('pagehide',flushPendingDraft);
+  window.addEventListener('pagehide',()=>{flushPendingDraft();if(draftLockRelease){draftLockRelease();draftLockRelease=null;}});
   window.addEventListener('beforeunload',event=>{
     flushPendingDraft();
     if (dirty || logoPending || Object.values(bildStatus).some(st=>st.pending)) {
@@ -109,12 +105,17 @@ function bindUI() {
 async function initialize() {
   bindUI(); setBusy(false);
   try {
+    const acquired=await acquireDraftLock();
+    if(!acquired)blockDraftWrites('Diese Arbeitsanweisung wird bereits in einem anderen Tab bearbeitet. Dieses Fenster ist nur zur Sicherung geöffnet.');
+    bindDraftNotifications();
     const result=await loadInitialStand();
     applyStand(result.stand);
     updatePreviousDraftControls();
+    await loadRecovery();
     ready=true;
     $('initialLoading').hidden=true;
     showPanel('edit'); setBusy(false);
+    if(!acquired){setStatus('Entwurf nur lesbar · Bearbeitung in einem anderen Tab aktiv.','warning');return;}
     if (result.migrated) {
       setBusy(true);
       setStatus('Älterer Browser-Entwurf wird übernommen …');

@@ -1,44 +1,35 @@
-# DEDAK2 – Arbeitsanweisungs-App V3.3
+# DEDAK2 – Arbeitsanweisungs-App
 
-Mobile, deutschsprachige App zur Erstellung bebilderter Arbeitsanweisungen direkt im Browser. Mit DIN-A4-Vorschau, Bildmarkierungen, nativer Word-Datei und lokaler Entwurfssicherung. V3.3 ist ausschließlich eine technische Strukturmigration der bereits getesteten V3.2; Oberfläche, Bedienung, Datenformat und Word-Layout bleiben unverändert.
+Mobile deutschsprachige Web-App zur Erstellung bebilderter Arbeitsanweisungen. Mit DIN-A4-Vorschau, Bildmarkierungen, nativem Word-Export und lokaler Entwurfssicherung. Die laufende V3.3 ist freigegeben; V3.4 ist bis zur Abnahme der Kandidat für Stabilität und Sicherheit.
 
-- Produktiv: https://arbeitsanweisung.dedak2.workers.dev/
+- Produktion: https://arbeitsanweisung.dedak2.workers.dev/
 - Quellcode: https://github.com/Aziz-131089/Arbeitsanweisung_App
-- Ausgangsstand: Commit `071f57ae7dc24128183722ba7bc49dea81bcc274` (V3.2).
+- Entwicklungsprozess: Branch → automatisierte Tests → Cloudflare-Vorschau → fachliche Abnahme → Pull Request in `main`.
 
 ## 1. Entwicklungsstruktur
 
 | Datei / Ordner | Aufgabe |
 |---|---|
-| `src/index.html` | Oberfläche und HTML-Struktur; Vorlage für den Build |
-| `src/styles.css` | Responsive Oberfläche und DIN-A4-Drucklayout |
-| `src/config.js` | Speicher- und Layoutkonstanten, Bildparameter, Abteilungskürzel, Hilfsfunktionen |
-| `src/verteiler.js` | Verteilerauswahl und Ausgabeformat |
-| `src/state.js` | Gemeinsamer Zustand, Standarddaten und Validierung/Normalisierung bestehender Entwürfe |
-| `src/form.js` | Formulardaten, Status, Daten aus der Oberfläche lesen |
-| `src/storage.js` | Lokaler Speicher, IndexedDB, Übernahme älterer Entwürfe, Wiederherstellung |
-| `src/steps.js` | Arbeitsschritte, Reihenfolge, Kopieren, Löschen und Navigation |
-| `src/bildeditor.js` | Fotos, Zoom, Ausschnitt, Markierungen, Rückgängig, Logo |
+| `src/index.html` / `src/styles.css` | Oberfläche, responsive Darstellung und DIN-A4-Layout |
+| `src/config.js` / `src/state.js` | Layout, Speicherschlüssel, Standarddaten und Normalisierung |
+| `src/verteiler.js` / `src/form.js` | Verteilerauswahl, Formulardaten und Status |
+| `src/storage.js` | Speicherung, Tab-Konfliktschutz, Migration und Rückfallsicherung |
+| `src/steps.js` / `src/bildeditor.js` | Arbeitsschritte, Fotos, Markierungen, Zoom, Rückgängig |
 | `src/speech.js` | Optionale Spracheingabe |
-| `src/document-model.js` | Gemeinsames Dokumentmodell und Bild-/Spaltenmaße |
-| `src/preview.js` | Vorschau, Kopf-/Fußzeilen und A4-Seitenaufteilung |
-| `src/word.js` | Native DOCX-Generierung |
-| `src/export.js` | Vorschau öffnen, Druck, Download und JSON-Import/-Export |
-| `src/app.js` | Ablaufsteuerung, UI-Ereignisse, Start der App, Entwurfswechsel |
-| `assets/` | Einzelne bereits verwendete Layout-Ressourcen (Logo) |
-| `vendor/` | Unveränderte Word-Bibliothek docx 9.6.1 inkl. Lizenz |
-| `scripts/` | Build sowie einmaliger Vergleich mit V3.2 |
-| `tests/` | Automatische Regressionstests |
-| `.github/workflows/ci.yml` | Automatische Prüfungen bei GitHub-Push und Pull Request, ohne Deployment |
-| `wrangler.jsonc` | Bestehende Cloudflare-Worker-Konfiguration |
-| `package.json` / `package-lock.json` | Version, standardisierte Build- und Testbefehle |
-| `CHANGELOG.md` | Änderungshistorie |
+| `src/document-model.js` | Gemeinsames Dokumentmodell, Maße und Vollständigkeitsprüfung |
+| `src/preview.js` / `src/word.js` | A4-Vorschau und native Word-Generierung |
+| `src/export.js` / `src/app.js` | Export, Druck, JSON-Sicherung und UI-Steuerung |
+| `assets/` / `vendor/` | Logo sowie unveränderte Word-Bibliothek docx 9.6.1 inkl. Lizenz |
+| `scripts/` / `tests/` | Reproduzierbarer Build, Sicherheitsheader und Regressionstests |
+| `.github/workflows/ci.yml` | GitHub Actions, Node 22 und 24, nur Tests |
+| `wrangler.jsonc` | Cloudflare-Worker, statische Ausgabe aus `dist/` und Vorschau |
+| `package.json` / `CHANGELOG.md` | App-Version und Änderungshistorie |
 
-Die JS-Dateien sind fachlich getrennte Quellen mit dem bisherigen gemeinsamen Anwendungskontext. `scripts/build.mjs` legt ihre Reihenfolge fest und fügt sie zu einem unveränderten klassischen Skript zusammen. Es handelt sich bewusst noch nicht um isolierte ES-Module; eine spätere Umstellung wäre eine separate, zu testende Änderung. Neue Logik kann von nun an gezielt in der passenden Quelldatei bearbeitet werden.
+Die fachlich getrennten JS-Dateien teilen den bisherigen Anwendungskontext. Der Build fügt sie in definierter Reihenfolge zu einem klassischen Skript zusammen. Keine zusätzliche UI-Bibliothek oder Laufzeit-API erforderlich.
 
-## 2. Entwicklung und Build
+## 2. Bauen und prüfen
 
-Voraussetzung: Node.js ab Version 22. Keine npm-Pakete müssen für den Build aus dem Internet installiert werden. Die bereits erprobte Word-Bibliothek liegt separat in `vendor/`.
+Node.js >=22. Die erprobte Word-Bibliothek ist im Repository enthalten; keine externen npm-Pakete für den Build.
 
 ```sh
 npm ci --ignore-scripts
@@ -46,62 +37,38 @@ npm run build
 npm test
 ```
 
-`npm run build` generiert zwei identische, eigenständig lauffähige HTML-Dateien in `dist/` und zusätzlich im Repository-Stammverzeichnis. Die Stammdateien ermöglichen die bisherigen GitHub-Pages-Adressen und den bisherigen Cloudflare-Build während der Übergangsphase. `dist/` wird nicht versioniert. Nur der Build schreibt diese vier Dateien; manuelle Änderungen an den generierten HTML-Dateien sind nicht vorgesehen.
+Der Build generiert `index.html` und `vorschau.html` in `dist/` und im Stammverzeichnis für die bisherige Pages-Kompatibilität. `dist/_headers` enthält die Cloudflare-Sicherheitsheader mit zwei SHA-256-Skripthashes. Stammdateien ausschließlich aus den Quellen generieren und mitcommitten. `dist/` ist nicht versioniert. Die historischen V3.2/V3.3-Paritätsdaten sind in Git erhalten; der einmalige Paritätsbefehl ist nur für V3.3 bestimmt und nicht mehr Teil der V3.4-Abnahme.
 
-Die HTML-Dateien enthalten alle Styles, den Anwendungscode, das eingebettete Logo und die Word-Bibliothek. Man kann sie weiterhin direkt im Browser öffnen. Für belastbare Tests der Browser-Speicherung und Spracheingabe dieselbe HTTPS-Testadresse nutzen, nicht wechselnde lokale Dateien.
+## 3. Hosting und Veröffentlichung
 
-| Befehl | Ergebnis |
-|---|---|
-| `npm run build` | Reproduzierbare Ausgabe aus `src/`, `assets/` und `vendor/` |
-| `npm run check` | Prüft, ob `index.html` und `vorschau.html` aktuell sind |
-| `npm test` | Prüft die generierten Dateien und führt die Funktionstests aus |
-| `npm run verify:refactor` | Historischer V3.2-Paritätstest – nur für V3.3; bei künftigen echten Funktionsänderungen ist eine Abweichung erwünscht |
+| Cloudflare – Builds | Produktion | Vorschau |
+|---|---|---|
+| Branch | `main` | Entwicklungsbranch |
+| Build-Befehl | `npm run build` | `npm run build` |
+| Bereitstellungsbefehl | `npx wrangler deploy` | `npx wrangler preview` |
+| Stammverzeichnis | `/` | `/` |
+| Statische Assets | `./dist` | `./dist` |
 
-Alle fünf Testsuiten sind mit Node-Standardmitteln ausführbar. Sie prüfen unter anderem Speicher- und Datenmigration, Speichern bei knappem Speicher, Wiederherstellung, Rückgängig/Markierungen, Hochformatmaße sowie echte DOCX-Ausgabe inkl. Word-Feldern. Der Paritätstest vergleicht den SHA-256-Wert der auf V3.2 rückbeschrifteten HTML-Ausgabe mit dem bestätigten alten GitHub-Stand: Alle Bytes außer vier Versionsangaben müssen identisch sein.
+Vor jeder Freigabe einen Entwicklungsbranch vom aktuellen `main` anlegen. Nur Quellen ändern, `package.json` und `package-lock.json` konsistent halten, Build durchführen und Tests prüfen. Bei grünen CI-Checks die Cloudflare-Vorschau mit fiktiven Daten abnehmen. Erst nach fachlicher Freigabe in `main` zusammenführen; Cloudflare baut automatisch neu. Produktionsadresse und Version nach dem Deployment prüfen. Rollback durch Rücknahme des freigegebenen Commits oder bekannte Cloudflare-Version; Browserdaten werden dabei nicht zurückgerollt.
 
-## 3. Einmalige Übernahme in GitHub und Cloudflare
+Die alte GitHub-Pages-Adresse bleibt eine separate öffentliche Kopie, bis sie ausdrücklich abgeschaltet wird. Die Cloudflare-Header gelten nur auf Cloudflare. Repository-Sichtbarkeit, Zugriffsschutz (Cloudflare Access), Branch-Schutz und firmenbezogene Konfiguration werden separat abgestimmt. Keine betrieblichen Entwürfe, Zugangsdaten oder API-Schlüssel committen.
 
-1. Die laufende V3.2 auf `main` nicht überschreiben. In GitHub vom aktuellen `main` den Branch `entwicklung-v3.3` erstellen (Branch-Auswahl oben links). Alle folgenden Schritte erst auf diesem Branch ausführen.
-2. Das V3.3-Paket entpacken. **Alle enthaltenen Dateien und Ordner direkt auf Repository-Ebene** übernehmen, einschließlich `src/`, `assets/`, `vendor/`, `scripts/`, `tests/`, `.github/workflows/ci.yml`, `.gitignore` und `.gitattributes`. In der GitHub-Weboberfläche beim Drag-and-drop auf erhaltene Ordnerstruktur und den richtigen Branch achten. Falls die versteckten Dateien beim Entpacken/Upload fehlen, diese separat über ihren vollständigen Pfad anlegen. Alternativ kann GitHub Desktop den gesamten Ordnerinhalt übernehmen. Keine `node_modules/`, `dist/`, echten Arbeitsanweisungen, Entwürfe oder Zugangsdaten hochladen.
-3. Auf dem Entwicklungsbranch committen, z. B. `V3.3 – Quellcode strukturieren und CI einrichten`. In GitHub unter **Actions** prüfen, dass beide Node-Tests grün sind (22 und 24). Falls GitHub eine erstmalige Aktivierung von Actions verlangt, diese im Repository autorisieren.
-4. Die unveränderte Funktion auf einer getrennten Testadresse prüfen. Falls Cloudflare beim verbundenen Repository Vorschau-Bereitstellungen für Nicht-Produktionsbranches erzeugt, die V3.3-Vorschau verwenden. Andernfalls zunächst lokal die generierte Datei zum Sichttest öffnen und anschließend eine getrennte Testbereitstellung einrichten. Ggf. vorhandenen produktiven Entwurf zuvor über JSON sichern; Browser-Speicher verschiedener Webadressen ist getrennt.
-5. Erst nach dem erfolgreichen Test und ausdrücklicher Freigabe den Entwicklungsbranch per Pull Request in `main` übernehmen. Der bisherige Cloudflare-Build, der die Stammdateien nach `dist/` kopiert, funktioniert weiterhin. Bei einem Problem auf den bekannten V3.2-Commit zurückkehren, z. B. den Merge-Commit revertieren, statt die Historie zu löschen.
-6. Nach der ersten erfolgreichen Cloudflare-Bereitstellung die Worker-Einstellungen prüfen und auf den automatischen Quellcode-Build umstellen:
+## 4. Lokale Daten und Freigabe
 
-   | Cloudflare – Einstellungen → Builds | Wert |
-   |---|---|
-   | Produktions-Branch | `main` (unverändert) |
-   | Build-Befehl | `npm run build` |
-   | Bereitstellungsbefehl | `npx wrangler deploy` (unverändert) |
-   | Stammverzeichnis | `/` (unverändert) |
-   | Verzeichnis der statischen Assets | `./dist` (bereits in `wrangler.jsonc`) |
+- Es gibt weiterhin genau einen aktiven Entwurf pro Browser und Webadresse. `localStorage` ist primär, IndexedDB dient als Fallback. Datenformatversion 3 und die bisherigen Speicherschlüssel bleiben erhalten. Die Test- und Produktivadresse speichern getrennt.
+- Ein aktueller Browser hält über Web Locks eine exklusive Bearbeitungssperre. Andere Tabs sind bis zum Schließen des Bearbeitungstabs und Neuladen gesperrt. In Browsern ohne Web Locks greifen Revisionsprüfung und Speicherbenachrichtigungen als zusätzlicher Schutz; dort nur einen Tab verwenden. Vor einem Versionswechsel alte App-Tabs schließen und wichtige Entwürfe als JSON sichern.
+- Vor „Neue AA“, JSON-Import oder Übernahme einer älteren AA wird der bisherige Entwurf in einem separaten, lokalen Rückfallsicherungsspeicher gesichert. Schlägt die Sicherung fehl, wird der Wechsel abgebrochen. Die letzte Rückfallsicherung kann in „Entwurf verwalten“ heruntergeladen und über „Entwurf laden“ wieder importiert werden. Sie ist kein dauerhaftes Archiv; die nächste erfolgreiche Ersetzung aktualisiert diesen Sicherungspunkt. Wichtige AA zusätzlich außerhalb des Browsers sichern.
+- Vor Druck/Word wird die Vollständigkeit geprüft. Entwürfe bleiben exportierbar, sofern Nummer, Titel und mindestens ein Schritt vorhanden sind. Fehlende Pflichtangaben führen nach Bestätigung zu einer klaren Entwurfskennzeichnung auf jeder Seite, auch im Word-Export; Bilder sind optional. Freigabedaten sind manuell zu erfassen und ersetzen keine fachliche Prüfung durch berechtigte Personen. Das Dokumentenmanagement bleibt die freigabeführende Stelle.
+- Fotos und Entwürfe werden von der App nicht an GitHub oder Cloudflare hochgeladen. Die optionale Browser-Spracheingabe kann Dienste des Browseranbieters verwenden. Browserdaten können gelöscht werden oder bei einem Gerätewechsel fehlen. Keine vertraulichen Daten allein im Browser aufbewahren.
 
-   Die Änderung wird erst beim nächsten Git-Build wirksam; die Build-Protokolle und die erreichbare Produktions-URL anschließend prüfen. GitHub Actions führt nur Tests durch; Cloudflare bleibt für die Bereitstellung zuständig. Dokumentation: https://developers.cloudflare.com/workers/ci-cd/builds/configuration/
+## 5. Abnahmecheckliste V3.4
 
-7. Nach Abnahme optional einen Git-Tag `v3.3.0` am freigegebenen Stand setzen. Damit ist der stabile Stand eindeutig wiederauffindbar.
-
-## 4. Abnahmecheckliste für die V3.3-Strukturmigration
-
-- [ ] GitHub Actions: beide Node-Versionen erfolgreich.
-- [ ] Mobile Oberfläche und Kopf-/Fußdaten unverändert.
-- [ ] Gesicherten V3.2-Entwurf als JSON in der Testversion importieren; Texte, Bilder, Ausschnitt, Markierungen und Verteiler stimmen überein.
-- [ ] Nach Speicherung Browser schließen und erneut öffnen; letzter Entwurf ist vorhanden.
-- [ ] Jeweils ein Hoch- und Querformatbild laden, bearbeiten, rückgängig machen und erneut öffnen.
-- [ ] Word-Export und DIN-A4-Vorschau einer mehrseitigen AA vergleichen: Fußzeile mit `•`, Seite X / Y, Schrift, Bildgröße und ganze Schrittzeilen.
-- [ ] Auf der produktiven URL nach Freigabe V3.3 prüfen; vorhandene Browser-Entwürfe bleiben über die unveränderten Speicherschlüssel zugänglich.
-- [ ] Cloudflare-Build aus dem Quellcode erfolgreich.
-
-## 5. Regeln für künftige Änderungen
-
-- Entwicklungsbranch vom aktuellen freigegebenen Stand erstellen; nur den Quellcode ändern.
-- Versionsnummer in `package.json` und Änderungsnotiz in `CHANGELOG.md` aktualisieren. UI-Versionsnummer entsteht beim Build. **Datenformatversion 3 und Speicherschlüssel nicht ohne geplante Datenmigration ändern.**
-- Build ausführen, Tests bestehen lassen, generierte Stammdateien mitcommitten.
-- Testversion fachlich prüfen, erst anschließend in `main` übernehmen und veröffentlichen.
-- Kundenbezogene Einstellungen, zentrale Datenbank, Benutzerberechtigungen und weitere Funktionen werden in eigenen, klar abgegrenzten Arbeitspaketen umgesetzt. Diese Strukturmigration ändert sie nicht.
-
-## 6. Datenspeicherung und Grenzen
-
-V3.3 nutzt unverändert lokale Browserspeicherung. Aktive Entwürfe und Bilder werden nicht in GitHub oder Cloudflare gespeichert. `localStorage` ist der primäre Speicher; bei Platzmangel wird IndexedDB verwendet. JSON-Sicherungen enthalten Bilder und Markierungen. Ein Arbeitsplatzwechsel oder Löschen der Browserdaten kann lokale Entwürfe unzugänglich machen. Daher relevante Entwürfe separat sichern. Spracheingabe ist optional und abhängig vom verwendeten Browser.
-
-Die App erstellt Arbeitsanweisungen; sie ersetzt keine fachliche Freigabe oder zentrale Dokumentenlenkung. Diese V3.3 führt keinen neuen Zugriffsschutz ein. Die bestehende firmenbezogene Voreinstellung (ESW) und das Logo sind bewusst unverändert. Für eine unternehmensübergreifende Produktversion müssen Firmen-/Layoutkonfiguration und Berechtigung separat festgelegt werden.
-Cloudflare-Vorschau für V3.3 eingerichtet.
+- [ ] GitHub CI: Node 22 und 24 grün, Build reproduzierbar.
+- [ ] V3.3-JSON mit Fotos/Markierungen in V3.4 importieren, Identität der Inhalte prüfen.
+- [ ] Im ersten Tab bearbeiten; zweiten Tab derselben Vorschau öffnen – Bearbeitung gesperrt, JSON-Sicherung verfügbar. Ersten Tab schließen, neu laden und weiterbearbeiten.
+- [ ] Neue AA beginnen; Rückfallsicherung herunterladen und wieder importieren.
+- [ ] Unvollständigen Entwurf als Word und Druck ausgeben: Abbrechen möglich, Entwurfskennzeichnung auf jeder Seite sichtbar, Datei mit `_ENTWURF`.
+- [ ] Vollständige Muster-AA: keine Entwurfskennzeichnung, bisheriges Kopf-/Fußlayout, Hochformatbilder und Seitenzahlen korrekt.
+- [ ] Browser schließen und erneut öffnen: letzter Entwurf wieder vorhanden.
+- [ ] Vorschau mit CSP-Headern prüfen (Bildladen, Markierungen, Word-Download, optional Spracheingabe).
+- [ ] Nach fachlicher Freigabe Produktivdeployment verifizieren.

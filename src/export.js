@@ -26,8 +26,8 @@ function showPanel(panel, scrollTop=false) {
 
 function setBusy(isBusy) {
   busy=isBusy;
-  for (const id of ['resetBtn','saveBtn','wordBtn','printBtn','previewTab','bottomPreviewBtn','previewImageSize']) $(id).disabled=isBusy||!ready;
-  $('editorPanel').inert = Boolean(isBusy);
+  for (const id of ['resetBtn','saveBtn','wordBtn','printBtn','previewTab','bottomPreviewBtn','previewImageSize']) $(id).disabled=isBusy||!ready||!draftWritable;
+  $('editorPanel').inert = Boolean(isBusy||!draftWritable);
 }
 
 function validateExport(model) {
@@ -35,8 +35,15 @@ function validateExport(model) {
   if (!model.rows.length) throw new Error('Bitte mindestens einen Arbeitsschritt erfassen.');
 }
 
+function confirmExport(model){
+  validateExport(model);
+  const review=reviewDocument(model);
+  if(review.draft)return confirm('Die Arbeitsanweisung ist noch nicht vollständig.\n\n'+review.missing.join('\n')+'\n\nAls ENTWURF – NICHT FREIGEGEBEN ausgeben?');
+  return true;
+}
+
 async function openPreview() {
-  if (!ready || busy) return;
+  if (!ready || busy || !draftWritable) return;
   if (previewCurrent) { showPanel('preview',true); return; }
   setBusy(true); showPanel('preview',true);
   $('previewSheets').replaceChildren(); $('previewMessage').hidden=true;
@@ -54,17 +61,17 @@ async function openPreview() {
 }
 
 async function exportWord() {
-  if (!ready || busy) return;
+  if (!ready || busy || !draftWritable) return;
   setBusy(true);
   setStatus('Word-Dokument wird erstellt …');
   try {
     const model=await collectDocument();
-    validateExport(model);
+    if(!confirmExport(model)){setStatus('Word-Export abgebrochen. Entwurf bleibt erhalten.');return;}
     const pages=paginate(model);
     mountPages(pages,model);
     const word=buildWordDocument(model,{...pages.layout,pageCount:pages.pages.length});
     const blob=await docx.Packer.toBlob(word);
-    downloadBlob(blob,fileBase(model)+'.docx');
+    downloadBlob(blob,fileBase(model)+(reviewDocument(model).draft?'_ENTWURF':'')+'.docx');
     setStatus('Word-Datei erstellt. Die Datei wurde zum Download bereitgestellt.','ok');
   } catch (error) {
     setStatus(error.message || 'Word-Export fehlgeschlagen.','error');
@@ -72,12 +79,12 @@ async function exportWord() {
 }
 
 async function printDocument() {
-  if (!ready || busy) return;
+  if (!ready || busy || !draftWritable) return;
   setBusy(true);
   setStatus('Druckansicht wird erstellt …');
   try {
     const model=await collectDocument();
-    validateExport(model);
+    if(!confirmExport(model)){setStatus('Druck abgebrochen. Entwurf bleibt erhalten.');return;}
     mountPages(paginate(model),model);
     showPanel('preview',true);
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
@@ -104,23 +111,53 @@ async function adoptDraft(stand,successMessage) {
   if (recognition) {try{recognition.abort();}catch(_){}}
   storageProtected=false;
   applyStand(stand); showPanel('edit',true);
-  await Promise.allSettled(Object.values(bildStatus).map(st=>st.pending).filter(Boolean));
+  await waitForImages();
+  if(logoDataUrl)await loadImage(logoDataUrl);
   const saved=await speichernLokal(true);
   if (saved) setStatus(successMessage,'ok');
   return saved;
 }
 
+async function replaceDraftSafely(stand,successMessage,previous=null){
+  if(!draftWritable)return false;
+  if(recognition){try{recognition.abort();}catch(_){}}
+  await Promise.allSettled([...Object.values(bildStatus).map(st=>st.pending).filter(Boolean),...(logoPending?[logoPending]:[])]);
+  previous=previous||collectStand();
+  const wasProtected=storageProtected;
+  if(!await saveRecovery(previous)){
+    setStatus('Rückfallsicherung konnte nicht gespeichert werden. Der bisherige Entwurf bleibt geöffnet. Bitte als JSON sichern und Speicherplatz prüfen.','error');
+    return false;
+  }
+  if(!draftWritable)return false;
+  try{
+    if(await adoptDraft(stand,successMessage))return true;
+  }catch(_){}
+  storageProtected=wasProtected;
+  applyStand(previous);showPanel('edit',true);dirty=true;
+  setStatus('Der Wechsel konnte nicht gespeichert werden. Der bisherige Entwurf bleibt geöffnet; die Rückfallsicherung ist verfügbar.','error');
+  return false;
+}
+
+function downloadRecovery(){
+  if(!recoveryRecord)return;
+  try{
+    const stand=recoveryRecord.stand;
+    downloadBlob(new Blob([JSON.stringify(stand,null,2)],{type:'application/json'}),fileBase(stand)+'_Rueckfallsicherung.json');
+    setStatus('Rückfallsicherung heruntergeladen. Zum Wiederherstellen bitte über „Entwurf laden“ auswählen.','ok');
+  }catch(_){setStatus('Rückfallsicherung konnte nicht heruntergeladen werden.','error');}
+}
+
 async function importDraft(event) {
   const file=event.target.files && event.target.files[0];
   event.target.value='';
-  if (!file || !ready || busy) return;
+  if (!file || !ready || busy || !draftWritable) return;
   setBusy(true);
   try {
     if (file.size>120*1024*1024) throw new Error('Die Sicherung ist größer als 120 MB.');
     const parsed=normalizeStand(JSON.parse(await file.text()));
     if (!confirm('Den aktuellen Entwurf durch die ausgewählte Sicherung ersetzen?')) return;
     setStatus('Entwurf und Fotos werden geladen …');
-    await adoptDraft(parsed,'Entwurf aus Sicherung geladen.');
+    await replaceDraftSafely(parsed,'Entwurf aus Sicherung geladen. Der vorherige Entwurf ist als Rückfallsicherung verfügbar.');
   } catch (error) {setStatus(error.message || 'Sicherung konnte nicht geladen werden.','error');}
   finally {setBusy(false);}
 }

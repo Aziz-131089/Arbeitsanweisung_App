@@ -52,7 +52,7 @@ const old={docNr:'AA-ORIGINAL',docTitel:'Original',docFirma:'Muster',logoDataUrl
 const fields={kopfDetails:{},fussDetails:{}};let approved=false, adoption=[], restored, allowed=true;
 ctx.confirm=()=>approved;ctx.captureOld=()=>old;ctx.adopt=async d=>{adoption.push(d);return allowed;};ctx.restore=d=>{restored=d;};
 ctx.document.getElementById=id=>fields[id];
-run("collectStand=captureOld; adoptDraft=adopt; applyStand=restore; setBusy=x=>{busy=x;}; showPanel=()=>{}; dirty=false;");
+run("collectStand=captureOld; adoptDraft=adopt; applyStand=restore; setBusy=x=>{busy=x;}; showPanel=()=>{}; saveRecovery=async()=>true; dirty=false;");
 await run('entwurfZuruecksetzen()');assert.equal(adoption.length,0);
 approved=true;await run('entwurfZuruecksetzen()');
 assert.equal(adoption.length,1);assert.equal(adoption[0].docNr,'');assert.equal(adoption[0].docTitel,'');

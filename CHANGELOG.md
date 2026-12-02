@@ -1,6 +1,15 @@
 # Änderungshistorie
 
-## V3.3.0 – Strukturmigration (Kandidat) auf V3.3.0 – Strukturmigration (Freigegeben am 25.11.2026)
+## V3.4.0 – Stabilität und Sicherheit (Kandidat)
+
+- Exklusive Bearbeitung pro Browser-Origin über Web Locks; bei einem zweiten Fenster sichtbarer Sicherungsmodus. Revisionsprüfung und Speicherbenachrichtigungen ergänzen den Schutz bei älteren Browsern und Alt-Tabs.
+- Automatische lokale Rückfallsicherung vor neuer AA, JSON-Import und Übernahme älterer Entwürfe. Abbruch ohne Überschreiben bei fehlendem Speicherplatz; sichtbaren alten Entwurf bei fehlgeschlagenem Wechsel behalten.
+- Gemeinsame Vollständigkeitsprüfung für Vorschau, Word und Druck. Unvollständige Dokumente nach Bestätigung als Entwurf mit Kennzeichnung in allen Kopfzeilen und Dateinamen ausgeben. Das ersetzt keine fachliche Freigabe.
+- Reproduzierbare Cloudflare-Sicherheitsheader mit Hashes der eingebetteten Skripte. Lokale Bildbearbeitung und optionale Spracheingabe weiterhin vorgesehen.
+- Zusätzliche Regressionstests. Bestehende Entwürfe, Speicherschlüssel, Bilddaten und das Layout vollständiger Dokumente bleiben kompatibel.
+- Zugriffsschutz, Repository-Sichtbarkeit und Produktionsfreigabe sind separate Maßnahmen; dieser Kandidat verändert keine Produktiveinstellungen.
+
+## V3.3.0 – Strukturmigration (Freigegeben am 25.11.2026)
 
 - Den V3.2-Code mechanisch nach Aufgaben in 13 JS-Quelldateien und eine separate CSS-Datei zerlegt; HTML-Vorlage, Logo, Word-Bibliothek und Lizenz getrennt abgelegt.
 - Selbstständigen, reproduzierbaren Node-Build ohne externe Paketinstallation oder ursprüngliche Word-Vorlage eingerichtet.

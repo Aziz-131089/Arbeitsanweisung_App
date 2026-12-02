@@ -83,3 +83,36 @@ function approvalValue(name, date) {
   return [blank(name), blank(formatDate(date))].join(' / ');
 }
 
+function validDocumentDate(value){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(str(value)))return false;
+  const date=new Date(value+'T00:00:00.000Z');
+  return !Number.isNaN(date.getTime())&&date.toISOString().slice(0,10)===value;
+}
+
+// Document checks are advisory for drafts, not an electronic approval system.
+function reviewDocument(model){
+  const missing=[],hints=[];
+  const required=(value,label)=>{if(!str(value).trim())missing.push(label);};
+  required(model.docNr,'Dokumenten-Nr.');required(model.docTitel,'Titel');
+  required(revisionText(model.docRev),'Revision');required(model.docFirma,'Unternehmen');
+  if(!validDocumentDate(model.docStand))missing.push('Stand (Datum)');
+  required(model.erstelltDurch,'Erstellt durch');
+  if(!validDocumentDate(model.erstelltDatum))missing.push('Erstellt am');
+  required(model.verteiler,'Verteiler');required(model.psaFeld,'Sicherheit / PSA');
+  const releaseName=str(model.freigegebenDurch).trim();
+  if(!releaseName||/^(?:nicht freigegeben|entwurf|offen|keine? freigabe|—|-)$/i.test(releaseName))missing.push('Geprüft & freigegeben durch');
+  if(!validDocumentDate(model.freigegebenDatum))missing.push('Freigegeben am');
+  if(validDocumentDate(model.freigegebenDatum)&&validDocumentDate(model.erstelltDatum)&&model.freigegebenDatum<model.erstelltDatum)missing.push('Freigabedatum liegt vor Erstelldatum');
+  const rows=model.rows||[];
+  if(!rows.length)missing.push('Mindestens ein Arbeitsschritt');
+  const noText=rows.filter(r=>!str(r.text).trim()).map(r=>r.number);
+  if(noText.length)missing.push('Tätigkeitsbeschreibung bei Schritt '+noText.join(', '));
+  const noPhoto=rows.filter(r=>!r.image).map(r=>r.number);
+  if(noPhoto.length)hints.push('Ohne Bild: Schritt '+noPhoto.join(', ')+' (optional).');
+  return {draft:missing.length>0,missing,hints};
+}
+
+function documentApprovalValue(model){
+  return reviewDocument(model).draft?'Nicht freigegeben / —':approvalValue(model.freigegebenDurch,model.freigegebenDatum);
+}
+

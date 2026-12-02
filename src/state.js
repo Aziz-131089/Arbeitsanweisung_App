@@ -13,6 +13,10 @@ let persistentStorageRequested = false;
 let previousDrafts = { v1:null, v2:null };
 let previewZoom = 'fit', activePanel = 'edit', previewCurrent = false;
 let recognition = null;
+let draftWritable = true, draftBlockedReason = '', draftLockRelease = null;
+let localBaselineKnown = false, localBaselineRevision = null;
+let dbBaselineKnown = false, dbBaselineRevision = null;
+let draftChannel = null, recoveryRecord = null;
 
 function todayISO() {
   const d = new Date();

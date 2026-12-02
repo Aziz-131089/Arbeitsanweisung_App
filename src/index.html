@@ -30,6 +30,14 @@
       </div>
     </div>
     <div id="speicherStatus" class="status-note" role="status" aria-live="polite">Entwurf wird geladen …</div>
+    <aside id="draftAccessNotice" class="draft-access-notice" role="alert" hidden>
+      <strong>Bearbeitung zum Schutz deiner Daten gesperrt</strong>
+      <p id="draftAccessText"></p>
+      <div class="button-row">
+        <button type="button" class="btn" id="conflictBackupBtn">Sichtbaren Entwurf sichern (.json)</button>
+        <button type="button" class="btn btn-dark" id="retryDraftBtn">Neu laden / erneut versuchen</button>
+      </div>
+    </aside>
     <div id="initialLoading" class="loading-banner">Der lokale Entwurf wird geladen.</div>
     <div id="editorPanel" role="tabpanel" aria-labelledby="editTab" hidden>
       <details class="card kopfdaten" id="kopfDetails">
@@ -137,6 +145,11 @@
           <button class="btn" id="restoreBtn" type="button">Entwurf laden (.json)</button>
           <input id="restoreFile" type="file" accept=".json,application/json" hidden>
         </div>
+        <p class="hint" id="recoverySummary">Noch keine automatische Rückfallsicherung vorhanden.</p>
+        <div class="button-row">
+          <button type="button" class="btn" id="recoveryBtn" disabled>Letzte Rückfallsicherung herunterladen (.json)</button>
+        </div>
+        <p class="hint">Vor „Neue AA“ und dem Laden eines anderen Entwurfs wird der bisherige automatisch lokal gesichert. Eine heruntergeladene Rückfallsicherung kannst du über „Entwurf laden“ wieder öffnen. Bitte wichtige Arbeitsanweisungen zusätzlich außerhalb des Browsers sichern.</p>
         <div id="legacyDraftControls" hidden>
           <p class="hint">Ältere Entwürfe auf diesem Gerät können als Kopie übernommen werden. Ihre Originaldaten bleiben unverändert.</p>
           <div class="button-row">

@@ -3,6 +3,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import crypto from 'node:crypto';
 
 export const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const read=name=>fs.readFile(path.join(root,name),'utf8');
@@ -46,9 +47,22 @@ export async function buildHtml(){
   if(/__(?:STYLES|DOCX_LIBRARY|APPLICATION_SCRIPT|APP_VERSION|ESW_LOGO_DATA)__/.test(result))throw Error('Nicht ersetzter Build-Marker.');
   return result;
 }
+
+export function buildHeaders(html){
+  const hashes=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>"'sha256-"+crypto.createHash('sha256').update(m[1]).digest('base64')+"'");
+  if(hashes.length!==2)throw Error('Sicherheitsheader: erwartete Skriptblöcke fehlen.');
+  return '/*\n'+[
+    "  Content-Security-Policy: default-src 'self'; script-src "+hashes.join(' ')+"; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+    '  X-Content-Type-Options: nosniff',
+    '  X-Frame-Options: DENY',
+    '  Referrer-Policy: no-referrer',
+    '  Permissions-Policy: camera=(self), microphone=(self), geolocation=(), payment=(), usb=()'
+  ].join('\n')+'\n';
+}
 async function main(){
   const check=process.argv.includes('--check');
   const html=await buildHtml();
+  const headers=buildHeaders(html);
   for(const name of ['index.html','vorschau.html']){
     if(check){
       if(await read(name)!==html)throw Error(`${name} weicht vom Quellcode ab. Bitte npm run build ausführen und generierte HTML-Dateien mitcommitten.`);
@@ -60,6 +74,7 @@ async function main(){
       await fs.writeFile(path.join(root,'dist',name),html);
     }
   }
+  if(!check)await fs.writeFile(path.join(root,'dist','_headers'),headers);
   console.log(check?'PASS: Generierte HTML-Dateien stimmen exakt mit dem Quellcode überein.':`Build erfolgreich: index.html und vorschau.html, jeweils ${Buffer.byteLength(html)} Bytes.`);
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))await main();

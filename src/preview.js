@@ -48,6 +48,7 @@ function htmlHeader(model) {
   const title = row.insertCell();
   title.className = 'title-cell';
   title.append(element('p','doc-main-title','ARBEITSANWEISUNG'), element('p','doc-subtitle',blank(model.docTitel)));
+  if(reviewDocument(model).draft)title.append(element('p','doc-draft-label','ENTWURF – NICHT FREIGEGEBEN'));
   const logo = row.insertCell();
   if (model.logo) logo.append(htmlImage(model.logo,'doc-logo','Unternehmenslogo'));
   else logo.append(element('p','doc-company-fallback',blank(model.docFirma)));
@@ -68,7 +69,7 @@ function htmlFooter(model) {
     element('p','f-value',approvalValue(model.erstelltDurch,model.erstelltDatum)));
   const approver = row.insertCell();
   approver.append(element('p','f-label','GEPRÜFT & FREIGEGEBEN DURCH / DATUM'),
-    element('p','f-value',approvalValue(model.freigegebenDurch,model.freigegebenDatum)));
+    element('p','f-value',documentApprovalValue(model)));
   const pageCell = row.insertCell();
   const pageNo = element('p','f-page-number','Seite 99 / 99');
   pageCell.append(pageNo);
@@ -226,13 +227,9 @@ function mountPages(pagination, model) {
   }
   $('measureBin').replaceChildren();
   $('previewTitle').textContent = 'DIN-A4-Vorschau · ' + pagination.pages.length + (pagination.pages.length === 1 ? ' Seite' : ' Seiten');
-  const notes = [];
-  if (!model.rows.length) notes.push('Erfasse mindestens einen Arbeitsschritt, um eine Arbeitsanweisung als Word-Datei auszugeben.');
-  const missingPhotos=model.rows.filter(row=>!row.image).length, missingDescriptions=model.rows.filter(row=>!row.text).length;
-  if(missingPhotos)notes.push(missingPhotos+' Arbeitsschritt(e) ohne Bild.');
-  if(missingDescriptions)notes.push(missingDescriptions+' Arbeitsschritt(e) ohne Tätigkeitsbeschreibung.');
-  if (!model.psaFeld.trim()) notes.push('Sicherheit / PSA ist noch nicht ausgefüllt.');
-  if (!model.freigegebenDurch.trim() || !model.freigegebenDatum.trim()) notes.push('Freigabeangaben fehlen. Vor Verwendung fachlich prüfen und freigeben.');
+  const review=reviewDocument(model),notes=[];
+  if(review.draft)notes.push('ENTWURF – Nicht freigegeben. Fehlende oder zu prüfende Angaben: '+review.missing.join(' · ')+'.');
+  notes.push(...review.hints);
   $('previewMessage').hidden = !notes.length;
   $('previewMessage').textContent = notes.join(' ');
   previewCurrent = true;
