@@ -2,7 +2,8 @@
 
 // Version __APP_VERSION__ of the supplied Vanilla-JS editor. The prior HTML files and browser
 // drafts remain untouched; the generated index.html is a standalone candidate.
-// All images, draft data, preview and DOCX generation stay in the browser.
+// Drafts, images, preview and DOCX stay in the browser. The optional AI tool
+// sends only the selected text after an explicit request; no keys live here.
 const STORAGE_KEY_V1 = 'aa_fw_014_rdm02_stand_v1';
 const STORAGE_KEY_V2 = 'arbeitsanweisung_v2_testentwurf';
 const STORAGE_KEY = 'arbeitsanweisung_v3_entwurf';

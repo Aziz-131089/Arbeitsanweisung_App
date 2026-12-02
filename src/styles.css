@@ -41,6 +41,17 @@
     .btn-danger { color: var(--danger); border-color: #f1b4b4; }
     .btn-danger:hover:not(:disabled) { background: #fee2e2; border-color: #dc2626; }
     .btn.active { background: #dbeafe; border-color: #1d4ed8; color: #1e40af; }
+    .btn-ai { background: #f0f7ff; color: #1d4ed8; border-color: #93c5fd; }
+    .ai-step-actions { margin-top: 6px; justify-content: flex-end; }
+    .ai-dialog { width: min(94vw,600px); max-height: 90dvh; overflow-y: auto; margin: auto; padding: 18px; border: 1px solid var(--border); border-radius: 12px; color: var(--text); background: white; box-shadow: 0 16px 48px #0f172a33; }
+    .ai-dialog::backdrop { background: #0f172a88; }
+    .ai-dialog h2 { font-size: 19px; margin: 0 0 10px; }
+    .ai-dialog textarea { display: block; width: 100%; min-height: 100px; resize: vertical; }
+    .ai-dialog textarea[readonly] { background: #f1f5f9; }
+    .ai-message { color: #475569; font-size: 14px; min-height: 1.4em; }
+    .ai-message[data-kind="warning"] { color: #9a3412; }
+    .ai-dialog-actions { margin-top: 14px; justify-content: flex-end; }
+    @media print { .ai-dialog { display: none !important; } }
     .btn.icon-button { min-width: 46px; padding: 9px 10px; }
     .toolbar { padding: 8px; border: 1px solid var(--border); background: white; border-radius: var(--radius); display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
     .tabs { display: flex; gap: 3px; padding: 3px; border-radius: 7px; background: #e8edf3; }

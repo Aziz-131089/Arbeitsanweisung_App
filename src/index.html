@@ -126,6 +126,7 @@
         <textarea id="psaFeld" placeholder="Bestätigte Sicherheits- und PSA-Vorgaben erfassen …"></textarea>
         <div class="button-row" style="margin-top:8px">
           <button type="button" class="btn btn-danger" data-speech="psaFeld">🎙 Einsprechen (optional)</button>
+          <button type="button" class="btn btn-ai" data-ai-field="psaFeld">✨ KI-Text optimieren</button>
         </div>
       </details>
       <div class="section-bar">
@@ -179,6 +180,23 @@
       </div>
     </section>
   </main>
+  <dialog id="aiDialog" class="ai-dialog" aria-labelledby="aiTitle" aria-describedby="aiPrivacy">
+    <h2 id="aiTitle">KI-Text optimieren</h2>
+    <p id="aiPrivacy" class="hint">Nur der unten stehende Text wird auf deine ausdrückliche Anforderung über Cloudflare an OpenAI übermittelt. Keine Fotos, Dokumentdaten oder anderen Arbeitsschritte. Nur freigegebene, nicht vertrauliche Texte verwenden.</p>
+    <label for="aiOriginal">Originaltext</label>
+    <textarea id="aiOriginal" readonly rows="4"></textarea>
+    <p id="aiMessage" class="ai-message" role="status" aria-live="polite"></p>
+    <div id="aiResultArea" hidden>
+      <label for="aiResult">KI-Vorschlag (bearbeitbar)</label>
+      <textarea id="aiResult" rows="5"></textarea>
+      <p class="hint"><strong>Fachlich prüfen:</strong> Maße, Reihenfolge, Prüfmerkmale und Sicherheitsvorgaben mit dem Original abgleichen. Beim Übernehmen werden vorhandene Freigabedaten zurückgesetzt.</p>
+    </div>
+    <div class="button-row ai-dialog-actions">
+      <button id="aiGenerate" class="btn btn-ai" type="button" disabled>Vorschlag erstellen</button>
+      <button id="aiApply" class="btn btn-blue" type="button" hidden disabled>Übernehmen</button>
+      <button id="aiCancel" class="btn" type="button">Schließen</button>
+    </div>
+  </dialog>
   <div id="measureBin" class="measure-bin" aria-hidden="true"></div>
   <div id="printFallback">Bitte erzeugen Sie die aktuelle Druckansicht über die Schaltfläche „Drucken“ in der Arbeitsanweisungs-App.</div>
   <noscript>Diese App benötigt JavaScript für die Bildbearbeitung und den Word-Export.</noscript>
