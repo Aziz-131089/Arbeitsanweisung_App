@@ -6,6 +6,7 @@
 - Bestätigte Stichpunkte werden formuliert; fachliche, numerische und sicherheitsbezogene Angaben dürfen nicht erfunden oder verändert werden. Änderungen numerischer Ausdrücke führen zur Zurückweisung; veränderte Vorschläge setzen vorhandene Freigabedaten zurück.
 - Geschützter Worker-Endpunkt für die OpenAI Responses API, ohne Schlüssel im Browser. Maximal 3000 Zeichen, nur ausgewählter Text nach ausdrücklichem Klick, kein Chatverlauf. Standardmäßig deaktiviert und nur mit gültigem Access-Token, Rate-Limiting-Binding und serverseitigem Secret nutzbar.
 - Tests für deaktivierte KI, Signatur-/Zielgruppenprüfung, API-Payload, Fehler, Texteingabe und Übernahme. Echte Modellanfrage, betriebliche Datenfreigabe und Zugangs-/Kostenkonfiguration sind gesonderte Abnahmeschritte.
+- Unterstützt auch den Cloudflare Secrets Store: serverseitiger Abruf je berechtigter Anfrage nach Rate-Limit-Prüfung; fehlende oder leere Secrets führen zu einem sicheren Abbruch. Diagnose ohne Text- oder Schlüsselwerte.
 
 ## V3.4.0 – Stabilität und Sicherheit (Kandidat)
 

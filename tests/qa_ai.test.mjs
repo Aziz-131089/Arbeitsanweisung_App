@@ -51,6 +51,23 @@ assert.deepEqual(await ok.json(),{suggestion:'Teil 12 prüfen.'});
 assert.equal(sent.model,'gpt-6-luna');assert.equal(sent.store,false);assert.equal(sent.max_output_tokens,1000);
 assert.deepEqual(JSON.parse(sent.input),{kind:'taetigkeit',text:'Fiktives Teil 12 prüfen'});
 assert.match(sent.instructions,/Erfinde keine Tätigkeiten/);assert.match(sent.instructions,/Korrigiere ausschließlich Rechtschreibung/);
+// Secrets Store binding is never read for status, unauthenticated, disabled,
+// malformed or rate-limited requests. A valid request resolves it once.
+let secretReads=0;
+const storeCfg={...cfg,OPENAI_API_KEY:{get:async()=>{secretReads++;return 'synthetic-test-value';}}};
+assert.deepEqual(await (await status(storeCfg)).json(),{enabled:true});assert.equal(secretReads,0);
+assert.equal((await handleRequest(post(undefined,''),storeCfg,fakeFetch)).status,401);
+assert.equal((await handleRequest(post(),{...storeCfg,AI_ENABLED:'false'},fakeFetch)).status,503);
+assert.equal((await handleRequest(post(),{...storeCfg,AI_RATE_LIMIT:rateLimited.AI_RATE_LIMIT},fakeFetch)).status,429);
+assert.equal((await handleRequest(post({kind:'taetigkeit',text:''}),storeCfg,fakeFetch)).status,400);
+assert.equal(secretReads,0);
+const viaStore=await handleRequest(post(),storeCfg,fakeFetch);
+assert.equal(viaStore.status,200);assert.deepEqual(await viaStore.json(),{suggestion:'Teil 12 prüfen.'});assert.equal(secretReads,1);
+const previousApiCalls=apiCalls;
+for(const bad of [{get:async()=>null},{get:async()=>''},{get:async()=>{throw new Error('synthetic store unavailable');}}]){
+  const unavailable=await handleRequest(post(),{...storeCfg,OPENAI_API_KEY:bad},fakeFetch);
+  assert.equal(unavailable.status,503);assert.ok(!(await unavailable.text()).includes('synthetic'));assert.equal(apiCalls,previousApiCalls);
+}
 suggestion='Teil 13 prüfen.';assert.equal((await handleRequest(post(),cfg,fakeFetch)).status,422);
 responseStatus='incomplete';assert.equal((await handleRequest(post(),cfg,fakeFetch)).status,422);
 providerStatus=429;assert.equal((await handleRequest(post(),cfg,fakeFetch)).status,503);

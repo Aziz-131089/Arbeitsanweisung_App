@@ -16,8 +16,21 @@ function reply(body, status = 200) {
 
 function error(message, status) { return reply({error:message}, status); }
 
+function hasApiKeyBinding(binding) {
+  return typeof binding === 'string' ? !!binding.trim() : typeof binding?.get === 'function';
+}
+
+// Cloudflare Workers secrets are strings. Account-level Secrets Store uses
+// an async get() binding. Resolve only after authentication and rate limiting,
+// never cache the value across requests or expose it in a response.
+async function resolveApiKey(binding) {
+  const value = typeof binding === 'string' ? binding : await binding.get();
+  if (typeof value !== 'string' || !value.trim()) throw new Error('secret unavailable');
+  return value.trim();
+}
+
 function configured(env) {
-  return env.AI_ENABLED === 'true' && typeof env.OPENAI_API_KEY === 'string' && !!env.OPENAI_API_KEY.trim() &&
+  return env.AI_ENABLED === 'true' && hasApiKeyBinding(env.OPENAI_API_KEY) &&
     typeof env.ACCESS_TEAM === 'string' && /^[a-z0-9][a-z0-9-]{0,62}$/.test(env.ACCESS_TEAM) &&
     typeof env.ACCESS_AUD === 'string' && /^[a-f0-9]{64}$/i.test(env.ACCESS_AUD) &&
     typeof env.AI_RATE_LIMIT?.limit === 'function';
@@ -111,12 +124,18 @@ export async function handleRequest(request, env, fetcher = fetch) {
   try {
     const {success} = await env.AI_RATE_LIMIT.limit({key:'aa-user:'+subject});
     if (!success) return error('Zu viele KI-Anfragen. Bitte kurz warten.',429);
+    let apiKey;
+    try { apiKey = await resolveApiKey(env.OPENAI_API_KEY); }
+    catch (_) { console.warn(JSON.stringify({event:'aa_ai_secret_unavailable'})); return error('KI-Dienst momentan nicht verfügbar. Der Originaltext bleibt erhalten.',503); }
     const response = await fetcher('https://api.openai.com/v1/responses',{
-      method:'POST',headers:{'Authorization':'Bearer '+env.OPENAI_API_KEY,'Content-Type':'application/json'},
+      method:'POST',headers:{'Authorization':'Bearer '+apiKey,'Content-Type':'application/json'},
       body:JSON.stringify({model:MODEL,reasoning:{effort:'none'},instructions:INSTRUCTIONS,input:JSON.stringify({kind:input.kind,text:input.text}),store:false,max_output_tokens:1000}),
       redirect:'error',signal:AbortSignal.timeout(18000)
     });
-    if (!response.ok) return error(response.status===429?'KI-Dienst ausgelastet oder Kostenlimit erreicht. Bitte später versuchen.':'KI-Dienst nicht verfügbar. Der Originaltext bleibt erhalten.',503);
+    if (!response.ok) {
+      console.warn(JSON.stringify({event:'aa_ai_provider_error',status:response.status}));
+      return error(response.status===429?'KI-Dienst ausgelastet oder Kostenlimit erreicht. Bitte später versuchen.':'KI-Dienst nicht verfügbar. Der Originaltext bleibt erhalten.',503);
+    }
     const result = extractSuggestion(await boundedJSON(response,65536));
     if (!result || result.length > 6000) return error('Kein vollständiger KI-Vorschlag verfügbar. Bitte den Text manuell bearbeiten.',422);
     if (numericSignature(result)!==numericSignature(input.text)) return error('KI-Vorschlag verworfen: Zahlenangaben stimmen nicht mit dem Original überein. Bitte manuell bearbeiten.',422);
