@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <title>Arbeitsanweisungs-App · V3.3</title>
+  <title>Arbeitsanweisungs-App · V3.4</title>
   <style>
     :root {
       color-scheme: light;
@@ -58,6 +58,8 @@
     .status-note[data-kind="error"] { color: var(--danger); font-weight: 700; }
     .status-note[data-kind="ok"] { color: #166534; }
     .status-note[data-kind="warning"] { color: #92400e; }
+    .draft-access-notice { margin: 0 0 14px; padding: 14px; background: #fff7ed; color: #9a3412; border: 2px solid #fdba74; border-radius: 9px; }
+    .draft-access-notice p { margin: 6px 0 10px; font-size: 14px; }
     .card { border: 1px solid var(--border); background: var(--card); border-radius: var(--radius); margin-bottom: 13px; }
     details.kopfdaten, details.fussdaten { padding: 14px 16px; }
     details > summary { font-size: 16px; font-weight: 700; cursor: pointer; padding: 11px 0; min-height: 46px; }
@@ -177,6 +179,7 @@
     .meta-cell p { font-size: 8.5pt; margin: .4mm 0; }
     .doc-header .title-cell { text-align: center; }
     .aa-sheet .doc-main-title { font-size: 15pt; font-weight: 700; margin: 0 0 1mm; line-height: 1.14; }
+    .aa-sheet .doc-draft-label { color: #b91c1c; font-size: 8.5pt; font-weight: 700; margin: .7mm 0 0; line-height: 1.1; }
     .aa-sheet .doc-subtitle { font-size: 11pt; font-weight: 700; line-height: 1.16; }
     .doc-logo { display: block; object-fit: contain; margin: auto; }
     .doc-company-fallback { text-align: center; font-size: 8.5pt; font-weight: 700; }
@@ -234,7 +237,7 @@
       html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
       body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       .app-shell { max-width: none; margin: 0; padding: 0; }
-      .app-header, .toolbar, .status-note, #editorPanel, .preview-toolbar, .preview-message, .measure-bin, #initialLoading { display: none !important; }
+      .app-header, .toolbar, .status-note, .draft-access-notice, #editorPanel, .preview-toolbar, .preview-message, .measure-bin, #initialLoading { display: none !important; }
       #previewPanel { display: block !important; }
       body:not([data-print-ready="true"]) #previewPanel { display: none !important; }
       body:not([data-print-ready="true"]) #printFallback { display: block; padding: 15mm; color: #000; }
@@ -251,7 +254,7 @@
     <header class="app-header">
       <div>
         <div class="eyebrow">Qualitätsmanagement · Fertigung</div>
-        <h1>Arbeitsanweisungs-App <span class="test-tag">V3.3</span></h1>
+        <h1>Arbeitsanweisungs-App <span class="test-tag">V3.4</span></h1>
         <div class="app-badge" id="kopfKurz">Arbeitsanweisung</div>
       </div>
     </header>
@@ -268,6 +271,14 @@
       </div>
     </div>
     <div id="speicherStatus" class="status-note" role="status" aria-live="polite">Entwurf wird geladen …</div>
+    <aside id="draftAccessNotice" class="draft-access-notice" role="alert" hidden>
+      <strong>Bearbeitung zum Schutz deiner Daten gesperrt</strong>
+      <p id="draftAccessText"></p>
+      <div class="button-row">
+        <button type="button" class="btn" id="conflictBackupBtn">Sichtbaren Entwurf sichern (.json)</button>
+        <button type="button" class="btn btn-dark" id="retryDraftBtn">Neu laden / erneut versuchen</button>
+      </div>
+    </aside>
     <div id="initialLoading" class="loading-banner">Der lokale Entwurf wird geladen.</div>
     <div id="editorPanel" role="tabpanel" aria-labelledby="editTab" hidden>
       <details class="card kopfdaten" id="kopfDetails">
@@ -375,6 +386,11 @@
           <button class="btn" id="restoreBtn" type="button">Entwurf laden (.json)</button>
           <input id="restoreFile" type="file" accept=".json,application/json" hidden>
         </div>
+        <p class="hint" id="recoverySummary">Noch keine automatische Rückfallsicherung vorhanden.</p>
+        <div class="button-row">
+          <button type="button" class="btn" id="recoveryBtn" disabled>Letzte Rückfallsicherung herunterladen (.json)</button>
+        </div>
+        <p class="hint">Vor „Neue AA“ und dem Laden eines anderen Entwurfs wird der bisherige automatisch lokal gesichert. Eine heruntergeladene Rückfallsicherung kannst du über „Entwurf laden“ wieder öffnen. Bitte wichtige Arbeitsanweisungen zusätzlich außerhalb des Browsers sichern.</p>
         <div id="legacyDraftControls" hidden>
           <p class="hint">Ältere Entwürfe auf diesem Gerät können als Kopie übernommen werden. Ihre Originaldaten bleiben unverändert.</p>
           <div class="button-row">
@@ -23513,7 +23529,7 @@ var __async = (__this, __arguments, generator) => {
   <script>
 'use strict';
 
-// Version 3.3 of the supplied Vanilla-JS editor. The prior HTML files and browser
+// Version 3.4 of the supplied Vanilla-JS editor. The prior HTML files and browser
 // drafts remain untouched; the generated index.html is a standalone candidate.
 // All images, draft data, preview and DOCX generation stay in the browser.
 const STORAGE_KEY_V1 = 'aa_fw_014_rdm02_stand_v1';
@@ -23521,6 +23537,8 @@ const STORAGE_KEY_V2 = 'arbeitsanweisung_v2_testentwurf';
 const STORAGE_KEY = 'arbeitsanweisung_v3_entwurf';
 const DB_NAME_V2 = 'arbeitsanweisung_v2_test';
 const DB_NAME = 'arbeitsanweisung_v3';
+const RECOVERY_KEY = 'arbeitsanweisung_v3_rueckfallsicherung';
+const DRAFT_LOCK_NAME = 'arbeitsanweisung_v3_bearbeitung';
 const DATA_VERSION = 3;
 const PHOTO_MAX_PX = 1000;
 const PHOTO_JPEG_QUALITY = .82;
@@ -23613,6 +23631,10 @@ let persistentStorageRequested = false;
 let previousDrafts = { v1:null, v2:null };
 let previewZoom = 'fit', activePanel = 'edit', previewCurrent = false;
 let recognition = null;
+let draftWritable = true, draftBlockedReason = '', draftLockRelease = null;
+let localBaselineKnown = false, localBaselineRevision = null;
+let dbBaselineKnown = false, dbBaselineRevision = null;
+let draftChannel = null, recoveryRecord = null;
 
 function todayISO() {
   const d = new Date();
@@ -23746,7 +23768,7 @@ function aktualisiereKopfKurz() {
   const summary = [nr, shortPlace].filter(Boolean).join(' · ') || 'Neue Arbeitsanweisung';
   $('kopfKurz').textContent = summary;
   $('kopfSummary').textContent = 'Kopfdaten: ' + summary;
-  document.title = (nr || 'Arbeitsanweisung') + (place ? ' – ' + place : '') + ' · V3.3';
+  document.title = (nr || 'Arbeitsanweisung') + (place ? ' – ' + place : '') + ' · V3.4';
 }
 
 function collectStand() {
@@ -23807,27 +23829,41 @@ function openDraftDB(name=DB_NAME, create=true) {
   });
 }
 
-function dbRead(connection=db) {
+function dbRead(connection=db, key='current') {
   return new Promise((resolve, reject) => {
     if(!connection){resolve(null);return;}
     const tx = connection.transaction('entwuerfe', 'readonly');
-    const req = tx.objectStore('entwuerfe').get('current');
+    const req = tx.objectStore('entwuerfe').get(key);
     req.onsuccess = () => resolve(req.result || null);
     req.onerror = () => reject(req.error || new Error('Entwurf konnte nicht gelesen werden'));
     tx.onabort = () => reject(tx.error || new Error('Entwurf konnte nicht gelesen werden'));
   });
 }
 
-function dbWrite(stand) {
+function dbWrite(stand, key='current') {
   return new Promise((resolve, reject) => {
     let tx;
     // Prefer a durable commit where supported; older browsers use their
     // normal transaction mode.
     try { tx = db.transaction('entwuerfe', 'readwrite', {durability:'strict'}); }
     catch (_) { tx = db.transaction('entwuerfe', 'readwrite'); }
-    tx.objectStore('entwuerfe').put(stand, 'current');
-    tx.oncomplete = () => resolve();
-    tx.onabort = tx.onerror = () => reject(tx.error || new Error('Entwurf konnte nicht gespeichert werden'));
+    const store=tx.objectStore('entwuerfe');
+    let conflict=false;
+    if(key==='current' && dbBaselineKnown){
+      const read=store.get(key);
+      read.onsuccess=()=>{
+        if(snapshotRevision(read.result)!==dbBaselineRevision){conflict=true;tx.abort();return;}
+        store.put(stand,key);
+      };
+    }else store.put(stand,key);
+    tx.oncomplete = () => {
+      if(key==='current'){dbBaselineKnown=true;dbBaselineRevision=snapshotRevision(stand);}
+      resolve();
+    };
+    tx.onabort = tx.onerror = () => {
+      if(conflict)blockDraftWrites('Ein neuerer Entwurf wurde in einem anderen Fenster gespeichert. Deine Änderungen bleiben hier erhalten.');
+      reject(tx.error || new Error('Entwurf konnte nicht gespeichert werden'));
+    };
   });
 }
 
@@ -23838,6 +23874,95 @@ function readLocal(key) {
 
 function newestDraft(...drafts) {
   return drafts.filter(Boolean).sort((a,b)=>(Number(b.updatedAt)||0)-(Number(a.updatedAt)||0))[0]||null;
+}
+
+function snapshotRevision(stand) {
+  return stand==null?null:Number(stand.updatedAt)||0;
+}
+
+function blockDraftWrites(reason) {
+  draftWritable=false; draftBlockedReason=reason;
+  clearTimeout(saveTimer);saveTimer=null;
+  if(typeof document!=='undefined'&&$('draftAccessNotice')){
+    $('draftAccessText').textContent=reason+' Schließe andere AA-Tabs. Sichere bei Bedarf deinen sichtbaren Entwurf als JSON, bevor du neu lädst.';
+    $('draftAccessNotice').hidden=false;
+    setBusy(busy);
+  }
+}
+
+async function acquireDraftLock() {
+  // Hold a browser-origin-wide exclusive edit lock. Another V3.4 tab may
+  // read the saved draft but cannot write/reset/import or export stale data.
+  if(typeof navigator==='undefined'||!navigator.locks?.request)return true;
+  return new Promise(resolve=>{
+    let settled=false;
+    const finish=value=>{if(!settled){settled=true;resolve(value);}};
+    try{
+      navigator.locks.request(DRAFT_LOCK_NAME,{mode:'exclusive',ifAvailable:true},async lock=>{
+        if(!lock){finish(false);return;}
+        const hold=new Promise(release=>{draftLockRelease=release;});
+        finish(true);await hold;
+      }).catch(()=>finish(true)); // older/restricted browsers use revision checks + notices
+    }catch(_){finish(true);}
+  });
+}
+
+function bindDraftNotifications(){
+  window.addEventListener('storage',event=>{
+    if(event.key===STORAGE_KEY && ready && draftWritable){
+      blockDraftWrites('Der gespeicherte Entwurf wurde in einem anderen Fenster geändert. Speichern wurde zum Schutz vor Überschreiben gestoppt.');
+    }
+  });
+  if(typeof BroadcastChannel!=='undefined'){
+    try{
+      draftChannel=new BroadcastChannel(DRAFT_LOCK_NAME);
+      draftChannel.onmessage=event=>{
+        if(event.data==='saved'&&ready&&draftWritable)blockDraftWrites('Ein anderes Fenster hat einen Entwurf gespeichert. Speichern wurde gestoppt.');
+      };
+    }catch(_){}
+  }
+  window.addEventListener('pageshow',event=>{if(event.persisted)window.location.reload();});
+}
+
+function notifyDraftSaved(){try{draftChannel?.postMessage('saved');}catch(_){}}
+
+function checkLocalRevision(){
+  if(!localBaselineKnown||!localWritable||storageProtected)return true;
+  try{
+    if(snapshotRevision(readLocal(STORAGE_KEY))===localBaselineRevision)return true;
+  }catch(_){return false;}
+  return false;
+}
+
+async function loadRecovery(){
+  let a=null,b=null;
+  try{a=readLocal(RECOVERY_KEY);}catch(_){}
+  try{b=await dbRead(db,'recovery');}catch(_){}
+  const valid=x=>x&&x.stand&&Array.isArray(x.stand.schritte)&&Number.isFinite(x.savedAt);
+  recoveryRecord=[a,b].filter(valid).sort((x,y)=>y.savedAt-x.savedAt)[0]||null;
+  updateRecoveryUI();
+}
+
+function updateRecoveryUI(){
+  if(typeof document==='undefined'||!$('recoverySummary'))return;
+  $('recoveryBtn').disabled=!recoveryRecord;
+  $('recoverySummary').textContent=recoveryRecord
+    ? 'Letzte Rückfallsicherung: '+(str(recoveryRecord.stand.docNr)||'Ohne Dokumenten-Nr.')+' · '+new Date(recoveryRecord.savedAt).toLocaleString('de-DE')
+    : 'Noch keine automatische Rückfallsicherung vorhanden.';
+}
+
+async function saveRecovery(stand){
+  if(!draftWritable)return false;
+  if(!checkLocalRevision()){
+    blockDraftWrites('Der gespeicherte Entwurf hat sich seit dem Öffnen geändert. Die Rückfallsicherung wurde zum Schutz vor Überschreiben gestoppt.');
+    return false;
+  }
+  const record={stand,savedAt:Math.max(Date.now(),(recoveryRecord?.savedAt||0)+1)};
+  let saved=false;
+  if(db){try{await dbWrite(record,'recovery');saved=true;}catch(_){}}
+  if(!saved){try{localStorage.setItem(RECOVERY_KEY,JSON.stringify(record));saved=true;}catch(_){}}
+  if(saved){recoveryRecord=record;updateRecoveryUI();}
+  return saved;
 }
 
 async function readPreviousDrafts() {
@@ -23871,7 +23996,7 @@ function updatePreviousDraftControls(){
 async function loadInitialStand() {
   let savedIDB=null, savedLocal=null, readFailed=false;
   let localReadable=true;
-  try { savedLocal=readLocal(STORAGE_KEY); }
+  try { savedLocal=readLocal(STORAGE_KEY);localBaselineKnown=true;localBaselineRevision=snapshotRevision(savedLocal); }
   catch(e){
     readFailed=true;
     // A JSON-corrupt current snapshot must not be silently replaced.
@@ -23880,6 +24005,7 @@ async function loadInitialStand() {
   try {
     db = await openDraftDB();
     savedIDB = await dbRead();
+    dbBaselineKnown=true;dbBaselineRevision=snapshotRevision(savedIDB);
   } catch (e) {
     if (db) db.close();
     db = null;
@@ -23899,7 +24025,7 @@ async function loadInitialStand() {
 }
 
 function scheduleSave(immediate = false) {
-  if (!ready || applyingData) return;
+  if (!ready || applyingData || !draftWritable) return;
   if (typeof navigator!=='undefined' && navigator.userActivation?.isActive) requestPersistentStorage();
   dirty = true;
   previewCurrent = false;
@@ -23917,7 +24043,11 @@ function scheduleSave(immediate = false) {
 function speichernLokal(manual = false) {
   clearTimeout(saveTimer);
   saveTimer = null;
-  if (!ready || applyingData) return Promise.resolve(false);
+  if (!ready || applyingData || !draftWritable) return Promise.resolve(false);
+  if(!checkLocalRevision()){
+    blockDraftWrites('Der gespeicherte Entwurf hat sich seit dem Öffnen geändert. Speichern wurde zum Schutz vor Überschreiben gestoppt.');
+    dirty=true;return Promise.resolve(false);
+  }
   const snapshot = collectStand(), seq = ++saveSeq;
   dirty=true;
   const finish=(success,mode)=>{
@@ -23926,11 +24056,12 @@ function speichernLokal(manual = false) {
       dirty = !success;
       if (success) {
         storageMode=mode;
+        notifyDraftSaved();
         if (!busy || manual) {
           const time = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
           setStatus('Automatisch gespeichert · '+time+(mode==='indexedDB'?' · großer Bildspeicher':'')+' · bleibt beim nächsten Öffnen erhalten','ok');
         }
-      } else {
+      } else if(draftWritable) {
         setStatus('Entwurf konnte nicht gespeichert werden. Bitte als JSON sichern; der aktuelle Inhalt bleibt im geöffneten Fenster erhalten.', 'error');
       }
     }
@@ -23942,6 +24073,7 @@ function speichernLokal(manual = false) {
       const serialized=JSON.stringify(snapshot);
       lastSnapshotSize=serialized.length;
       localStorage.setItem(STORAGE_KEY,serialized);
+      localBaselineKnown=true;localBaselineRevision=snapshotRevision(snapshot);
       savingSeq=0;
       return Promise.resolve(finish(true,'localStorage'));
     } catch (_) {
@@ -23957,7 +24089,7 @@ function speichernLokal(manual = false) {
 }
 
 function flushPendingDraft() {
-  if(ready&&!applyingData&&dirty&&(saveTimer!==null||!savingSeq)) void speichernLokal();
+  if(ready&&draftWritable&&!applyingData&&dirty&&(saveTimer!==null||!savingSeq)) void speichernLokal();
 }
 
 function requestPersistentStorage() {
@@ -24812,6 +24944,39 @@ function approvalValue(name, date) {
   return [blank(name), blank(formatDate(date))].join(' / ');
 }
 
+function validDocumentDate(value){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(str(value)))return false;
+  const date=new Date(value+'T00:00:00.000Z');
+  return !Number.isNaN(date.getTime())&&date.toISOString().slice(0,10)===value;
+}
+
+// Document checks are advisory for drafts, not an electronic approval system.
+function reviewDocument(model){
+  const missing=[],hints=[];
+  const required=(value,label)=>{if(!str(value).trim())missing.push(label);};
+  required(model.docNr,'Dokumenten-Nr.');required(model.docTitel,'Titel');
+  required(revisionText(model.docRev),'Revision');required(model.docFirma,'Unternehmen');
+  if(!validDocumentDate(model.docStand))missing.push('Stand (Datum)');
+  required(model.erstelltDurch,'Erstellt durch');
+  if(!validDocumentDate(model.erstelltDatum))missing.push('Erstellt am');
+  required(model.verteiler,'Verteiler');required(model.psaFeld,'Sicherheit / PSA');
+  const releaseName=str(model.freigegebenDurch).trim();
+  if(!releaseName||/^(?:nicht freigegeben|entwurf|offen|keine? freigabe|—|-)$/i.test(releaseName))missing.push('Geprüft & freigegeben durch');
+  if(!validDocumentDate(model.freigegebenDatum))missing.push('Freigegeben am');
+  if(validDocumentDate(model.freigegebenDatum)&&validDocumentDate(model.erstelltDatum)&&model.freigegebenDatum<model.erstelltDatum)missing.push('Freigabedatum liegt vor Erstelldatum');
+  const rows=model.rows||[];
+  if(!rows.length)missing.push('Mindestens ein Arbeitsschritt');
+  const noText=rows.filter(r=>!str(r.text).trim()).map(r=>r.number);
+  if(noText.length)missing.push('Tätigkeitsbeschreibung bei Schritt '+noText.join(', '));
+  const noPhoto=rows.filter(r=>!r.image).map(r=>r.number);
+  if(noPhoto.length)hints.push('Ohne Bild: Schritt '+noPhoto.join(', ')+' (optional).');
+  return {draft:missing.length>0,missing,hints};
+}
+
+function documentApprovalValue(model){
+  return reviewDocument(model).draft?'Nicht freigegeben / —':approvalValue(model.freigegebenDurch,model.freigegebenDatum);
+}
+
 function element(tag, cls, textValue) {
   const el = document.createElement(tag);
   if (cls) el.className = cls;
@@ -24862,6 +25027,7 @@ function htmlHeader(model) {
   const title = row.insertCell();
   title.className = 'title-cell';
   title.append(element('p','doc-main-title','ARBEITSANWEISUNG'), element('p','doc-subtitle',blank(model.docTitel)));
+  if(reviewDocument(model).draft)title.append(element('p','doc-draft-label','ENTWURF – NICHT FREIGEGEBEN'));
   const logo = row.insertCell();
   if (model.logo) logo.append(htmlImage(model.logo,'doc-logo','Unternehmenslogo'));
   else logo.append(element('p','doc-company-fallback',blank(model.docFirma)));
@@ -24882,7 +25048,7 @@ function htmlFooter(model) {
     element('p','f-value',approvalValue(model.erstelltDurch,model.erstelltDatum)));
   const approver = row.insertCell();
   approver.append(element('p','f-label','GEPRÜFT & FREIGEGEBEN DURCH / DATUM'),
-    element('p','f-value',approvalValue(model.freigegebenDurch,model.freigegebenDatum)));
+    element('p','f-value',documentApprovalValue(model)));
   const pageCell = row.insertCell();
   const pageNo = element('p','f-page-number','Seite 99 / 99');
   pageCell.append(pageNo);
@@ -25040,13 +25206,9 @@ function mountPages(pagination, model) {
   }
   $('measureBin').replaceChildren();
   $('previewTitle').textContent = 'DIN-A4-Vorschau · ' + pagination.pages.length + (pagination.pages.length === 1 ? ' Seite' : ' Seiten');
-  const notes = [];
-  if (!model.rows.length) notes.push('Erfasse mindestens einen Arbeitsschritt, um eine Arbeitsanweisung als Word-Datei auszugeben.');
-  const missingPhotos=model.rows.filter(row=>!row.image).length, missingDescriptions=model.rows.filter(row=>!row.text).length;
-  if(missingPhotos)notes.push(missingPhotos+' Arbeitsschritt(e) ohne Bild.');
-  if(missingDescriptions)notes.push(missingDescriptions+' Arbeitsschritt(e) ohne Tätigkeitsbeschreibung.');
-  if (!model.psaFeld.trim()) notes.push('Sicherheit / PSA ist noch nicht ausgefüllt.');
-  if (!model.freigegebenDurch.trim() || !model.freigegebenDatum.trim()) notes.push('Freigabeangaben fehlen. Vor Verwendung fachlich prüfen und freigeben.');
+  const review=reviewDocument(model),notes=[];
+  if(review.draft)notes.push('ENTWURF – Nicht freigegeben. Fehlende oder zu prüfende Angaben: '+review.missing.join(' · ')+'.');
+  notes.push(...review.hints);
   $('previewMessage').hidden = !notes.length;
   $('previewMessage').textContent = notes.join(' ');
   previewCurrent = true;
@@ -25161,7 +25323,8 @@ function buildWordDocument(model, layout) {
     ],{fill:'F8FAFC',valign:middle,px:1.6}),
     cell(headerCols[1],[
       paragraph('ARBEITSANWEISUNG',{size:15,bold:true,align:D.AlignmentType.CENTER,line:273,after:mmToTwip(1)}),
-      paragraph(blank(model.docTitel),{size:11,bold:true,align:D.AlignmentType.CENTER,line:278})
+      paragraph(blank(model.docTitel),{size:11,bold:true,align:D.AlignmentType.CENTER,line:278}),
+      ...(reviewDocument(model).draft?[paragraph('ENTWURF – NICHT FREIGEGEBEN',{size:8.5,bold:true,color:'B91C1C',align:D.AlignmentType.CENTER,line:240,before:mmToTwip(.7)})]:[])
     ],{valign:middle,px:1.6}),
     cell(headerCols[2],[
       model.logo ? imagePara(model.logo,'Unternehmenslogo') : paragraph(blank(model.docFirma),{size:8.5,bold:true,align:D.AlignmentType.CENTER})
@@ -25195,7 +25358,7 @@ function buildWordDocument(model, layout) {
       ],{valign:middle,px:1.7,py:1.3}),
       cell(footerCols[1],[
         paragraph('GEPRÜFT & FREIGEGEBEN DURCH / DATUM',{size:8,bold:true,line:276,after:mmToTwip(1)}),
-        paragraph(approvalValue(model.freigegebenDurch,model.freigegebenDatum),{size:9,bold:false,line:276})
+        paragraph(documentApprovalValue(model),{size:9,bold:false,line:276})
       ],{valign:middle,px:1.7,py:1.3}),
       cell(footerCols[2],[paragraph(pageRuns,{style:'AAPageNumber',align:D.AlignmentType.RIGHT,line:264,defaultRun:{size:LAYOUT.pageNumberPt,bold:true}})],{valign:middle,px:1.7,py:1.3})
     ])
@@ -25280,8 +25443,8 @@ function showPanel(panel, scrollTop=false) {
 
 function setBusy(isBusy) {
   busy=isBusy;
-  for (const id of ['resetBtn','saveBtn','wordBtn','printBtn','previewTab','bottomPreviewBtn','previewImageSize']) $(id).disabled=isBusy||!ready;
-  $('editorPanel').inert = Boolean(isBusy);
+  for (const id of ['resetBtn','saveBtn','wordBtn','printBtn','previewTab','bottomPreviewBtn','previewImageSize']) $(id).disabled=isBusy||!ready||!draftWritable;
+  $('editorPanel').inert = Boolean(isBusy||!draftWritable);
 }
 
 function validateExport(model) {
@@ -25289,8 +25452,15 @@ function validateExport(model) {
   if (!model.rows.length) throw new Error('Bitte mindestens einen Arbeitsschritt erfassen.');
 }
 
+function confirmExport(model){
+  validateExport(model);
+  const review=reviewDocument(model);
+  if(review.draft)return confirm('Die Arbeitsanweisung ist noch nicht vollständig.\n\n'+review.missing.join('\n')+'\n\nAls ENTWURF – NICHT FREIGEGEBEN ausgeben?');
+  return true;
+}
+
 async function openPreview() {
-  if (!ready || busy) return;
+  if (!ready || busy || !draftWritable) return;
   if (previewCurrent) { showPanel('preview',true); return; }
   setBusy(true); showPanel('preview',true);
   $('previewSheets').replaceChildren(); $('previewMessage').hidden=true;
@@ -25308,17 +25478,17 @@ async function openPreview() {
 }
 
 async function exportWord() {
-  if (!ready || busy) return;
+  if (!ready || busy || !draftWritable) return;
   setBusy(true);
   setStatus('Word-Dokument wird erstellt …');
   try {
     const model=await collectDocument();
-    validateExport(model);
+    if(!confirmExport(model)){setStatus('Word-Export abgebrochen. Entwurf bleibt erhalten.');return;}
     const pages=paginate(model);
     mountPages(pages,model);
     const word=buildWordDocument(model,{...pages.layout,pageCount:pages.pages.length});
     const blob=await docx.Packer.toBlob(word);
-    downloadBlob(blob,fileBase(model)+'.docx');
+    downloadBlob(blob,fileBase(model)+(reviewDocument(model).draft?'_ENTWURF':'')+'.docx');
     setStatus('Word-Datei erstellt. Die Datei wurde zum Download bereitgestellt.','ok');
   } catch (error) {
     setStatus(error.message || 'Word-Export fehlgeschlagen.','error');
@@ -25326,12 +25496,12 @@ async function exportWord() {
 }
 
 async function printDocument() {
-  if (!ready || busy) return;
+  if (!ready || busy || !draftWritable) return;
   setBusy(true);
   setStatus('Druckansicht wird erstellt …');
   try {
     const model=await collectDocument();
-    validateExport(model);
+    if(!confirmExport(model)){setStatus('Druck abgebrochen. Entwurf bleibt erhalten.');return;}
     mountPages(paginate(model),model);
     showPanel('preview',true);
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
@@ -25358,29 +25528,59 @@ async function adoptDraft(stand,successMessage) {
   if (recognition) {try{recognition.abort();}catch(_){}}
   storageProtected=false;
   applyStand(stand); showPanel('edit',true);
-  await Promise.allSettled(Object.values(bildStatus).map(st=>st.pending).filter(Boolean));
+  await waitForImages();
+  if(logoDataUrl)await loadImage(logoDataUrl);
   const saved=await speichernLokal(true);
   if (saved) setStatus(successMessage,'ok');
   return saved;
 }
 
+async function replaceDraftSafely(stand,successMessage,previous=null){
+  if(!draftWritable)return false;
+  if(recognition){try{recognition.abort();}catch(_){}}
+  await Promise.allSettled([...Object.values(bildStatus).map(st=>st.pending).filter(Boolean),...(logoPending?[logoPending]:[])]);
+  previous=previous||collectStand();
+  const wasProtected=storageProtected;
+  if(!await saveRecovery(previous)){
+    setStatus('Rückfallsicherung konnte nicht gespeichert werden. Der bisherige Entwurf bleibt geöffnet. Bitte als JSON sichern und Speicherplatz prüfen.','error');
+    return false;
+  }
+  if(!draftWritable)return false;
+  try{
+    if(await adoptDraft(stand,successMessage))return true;
+  }catch(_){}
+  storageProtected=wasProtected;
+  applyStand(previous);showPanel('edit',true);dirty=true;
+  setStatus('Der Wechsel konnte nicht gespeichert werden. Der bisherige Entwurf bleibt geöffnet; die Rückfallsicherung ist verfügbar.','error');
+  return false;
+}
+
+function downloadRecovery(){
+  if(!recoveryRecord)return;
+  try{
+    const stand=recoveryRecord.stand;
+    downloadBlob(new Blob([JSON.stringify(stand,null,2)],{type:'application/json'}),fileBase(stand)+'_Rueckfallsicherung.json');
+    setStatus('Rückfallsicherung heruntergeladen. Zum Wiederherstellen bitte über „Entwurf laden“ auswählen.','ok');
+  }catch(_){setStatus('Rückfallsicherung konnte nicht heruntergeladen werden.','error');}
+}
+
 async function importDraft(event) {
   const file=event.target.files && event.target.files[0];
   event.target.value='';
-  if (!file || !ready || busy) return;
+  if (!file || !ready || busy || !draftWritable) return;
   setBusy(true);
   try {
     if (file.size>120*1024*1024) throw new Error('Die Sicherung ist größer als 120 MB.');
     const parsed=normalizeStand(JSON.parse(await file.text()));
     if (!confirm('Den aktuellen Entwurf durch die ausgewählte Sicherung ersetzen?')) return;
     setStatus('Entwurf und Fotos werden geladen …');
-    await adoptDraft(parsed,'Entwurf aus Sicherung geladen.');
+    await replaceDraftSafely(parsed,'Entwurf aus Sicherung geladen. Der vorherige Entwurf ist als Rückfallsicherung verfügbar.');
   } catch (error) {setStatus(error.message || 'Sicherung konnte nicht geladen werden.','error');}
   finally {setBusy(false);}
 }
 
 async function restorePreviousDraft(source) {
-  if(!ready||busy)return;
+  if(!ready||busy||!draftWritable)return;
   setBusy(true);
   try{
     await readPreviousDrafts();
@@ -25390,35 +25590,28 @@ async function restorePreviousDraft(source) {
     const label=source==='v1'?'GitHub-Version V1':'Testversion V2';
     if(!confirm('Den aktuellen Entwurf durch eine Kopie aus der '+label+' ersetzen? Der alte Entwurf bleibt erhalten.'))return;
     setStatus('Älterer Entwurf wird übernommen …');
-    await adoptDraft(normalized,'Entwurf aus der '+label+' übernommen. Ursprünglicher Entwurf unverändert.');
+    await replaceDraftSafely(normalized,'Entwurf aus der '+label+' übernommen. Ursprünglicher Entwurf unverändert.');
   }catch(e){setStatus(e.message,'error');}
   finally{updatePreviousDraftControls();setBusy(false);}
 }
 
 async function entwurfZuruecksetzen() {
-  if (!ready || busy) return;
-  if (!confirm('Eine neue Arbeitsanweisung beginnen? Der bisherige Entwurf wird ersetzt. Falls du ihn später weiterbearbeiten möchtest, sichere ihn zuerst als JSON. Unternehmen, Logo, Verteiler, Ersteller und Bildgröße werden übernommen.')) return;
+  if (!ready || busy || !draftWritable) return;
+  if (!confirm('Eine neue Arbeitsanweisung beginnen? Der bisherige Entwurf wird automatisch als Rückfallsicherung gespeichert. Unternehmen, Logo, Verteiler, Ersteller und Bildgröße werden übernommen.')) return;
   setBusy(true);
   if (recognition) {try{recognition.abort();}catch(_){}}
   try{
     await Promise.allSettled([...Object.values(bildStatus).map(st=>st.pending).filter(Boolean),...(logoPending?[logoPending]:[])]);
-    const previous=collectStand(), wasProtected=storageProtected, next=defaultStand(false);
+    const previous=collectStand(), next=defaultStand(false);
     next.docFirma=previous.docFirma;
     next.logoDataUrl=previous.logoDataUrl;
     next.verteiler=previous.verteiler;
     next.verteilerAlt=previous.verteilerAlt;
     next.erstelltDurch=previous.erstelltDurch;
     next.docBildgroesse=previous.docBildgroesse;
-    if(await adoptDraft(next,'Neue AA begonnen und lokal gespeichert. Unternehmensdaten bleiben erhalten.')){
+    if(await replaceDraftSafely(next,'Neue AA begonnen und lokal gespeichert. Der vorherige Entwurf ist als Rückfallsicherung verfügbar.',previous)){
       $('kopfDetails').open=true;
       $('fussDetails').open=false;
-    }else{
-      // Never discard the visible working draft when the replacement could
-      // not be written to either storage backend.
-      storageProtected=wasProtected;
-      applyStand(previous); showPanel('edit',true);
-      dirty=true;
-      setStatus('Neue AA konnte nicht gespeichert werden. Der bisherige Entwurf bleibt geöffnet. Bitte als JSON sichern.','error');
     }
   }finally{setBusy(false);}
 }
@@ -25463,6 +25656,9 @@ function bindUI() {
     fitPreview();
   });
   $('backupBtn').addEventListener('click',()=>{void backupDraft();});
+  $('conflictBackupBtn').addEventListener('click',()=>{void backupDraft();});
+  $('retryDraftBtn').addEventListener('click',()=>{if(!dirty||confirm('Neu laden? Nicht gesicherte Änderungen in diesem Fenster gehen dabei verloren. Sichere sie vorher als JSON.'))window.location.reload();});
+  $('recoveryBtn').addEventListener('click',downloadRecovery);
   $('restoreBtn').addEventListener('click',()=>$('restoreFile').click());
   $('restoreFile').addEventListener('change',event=>{void importDraft(event);});
   $('legacyV1Btn').addEventListener('click',()=>{void restorePreviousDraft('v1');});
@@ -25478,7 +25674,7 @@ function bindUI() {
   document.addEventListener('change',flushPendingDraft);
   document.addEventListener('focusout',()=>{if(saveTimer!==null)flushPendingDraft();});
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushPendingDraft();});
-  window.addEventListener('pagehide',flushPendingDraft);
+  window.addEventListener('pagehide',()=>{flushPendingDraft();if(draftLockRelease){draftLockRelease();draftLockRelease=null;}});
   window.addEventListener('beforeunload',event=>{
     flushPendingDraft();
     if (dirty || logoPending || Object.values(bildStatus).some(st=>st.pending)) {
@@ -25490,12 +25686,17 @@ function bindUI() {
 async function initialize() {
   bindUI(); setBusy(false);
   try {
+    const acquired=await acquireDraftLock();
+    if(!acquired)blockDraftWrites('Diese Arbeitsanweisung wird bereits in einem anderen Tab bearbeitet. Dieses Fenster ist nur zur Sicherung geöffnet.');
+    bindDraftNotifications();
     const result=await loadInitialStand();
     applyStand(result.stand);
     updatePreviousDraftControls();
+    await loadRecovery();
     ready=true;
     $('initialLoading').hidden=true;
     showPanel('edit'); setBusy(false);
+    if(!acquired){setStatus('Entwurf nur lesbar · Bearbeitung in einem anderen Tab aktiv.','warning');return;}
     if (result.migrated) {
       setBusy(true);
       setStatus('Älterer Browser-Entwurf wird übernommen …');

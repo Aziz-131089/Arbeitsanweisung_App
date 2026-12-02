@@ -35,27 +35,41 @@ function openDraftDB(name=DB_NAME, create=true) {
   });
 }
 
-function dbRead(connection=db) {
+function dbRead(connection=db, key='current') {
   return new Promise((resolve, reject) => {
     if(!connection){resolve(null);return;}
     const tx = connection.transaction('entwuerfe', 'readonly');
-    const req = tx.objectStore('entwuerfe').get('current');
+    const req = tx.objectStore('entwuerfe').get(key);
     req.onsuccess = () => resolve(req.result || null);
     req.onerror = () => reject(req.error || new Error('Entwurf konnte nicht gelesen werden'));
     tx.onabort = () => reject(tx.error || new Error('Entwurf konnte nicht gelesen werden'));
   });
 }
 
-function dbWrite(stand) {
+function dbWrite(stand, key='current') {
   return new Promise((resolve, reject) => {
     let tx;
     // Prefer a durable commit where supported; older browsers use their
     // normal transaction mode.
     try { tx = db.transaction('entwuerfe', 'readwrite', {durability:'strict'}); }
     catch (_) { tx = db.transaction('entwuerfe', 'readwrite'); }
-    tx.objectStore('entwuerfe').put(stand, 'current');
-    tx.oncomplete = () => resolve();
-    tx.onabort = tx.onerror = () => reject(tx.error || new Error('Entwurf konnte nicht gespeichert werden'));
+    const store=tx.objectStore('entwuerfe');
+    let conflict=false;
+    if(key==='current' && dbBaselineKnown){
+      const read=store.get(key);
+      read.onsuccess=()=>{
+        if(snapshotRevision(read.result)!==dbBaselineRevision){conflict=true;tx.abort();return;}
+        store.put(stand,key);
+      };
+    }else store.put(stand,key);
+    tx.oncomplete = () => {
+      if(key==='current'){dbBaselineKnown=true;dbBaselineRevision=snapshotRevision(stand);}
+      resolve();
+    };
+    tx.onabort = tx.onerror = () => {
+      if(conflict)blockDraftWrites('Ein neuerer Entwurf wurde in einem anderen Fenster gespeichert. Deine Änderungen bleiben hier erhalten.');
+      reject(tx.error || new Error('Entwurf konnte nicht gespeichert werden'));
+    };
   });
 }
 
@@ -66,6 +80,95 @@ function readLocal(key) {
 
 function newestDraft(...drafts) {
   return drafts.filter(Boolean).sort((a,b)=>(Number(b.updatedAt)||0)-(Number(a.updatedAt)||0))[0]||null;
+}
+
+function snapshotRevision(stand) {
+  return stand==null?null:Number(stand.updatedAt)||0;
+}
+
+function blockDraftWrites(reason) {
+  draftWritable=false; draftBlockedReason=reason;
+  clearTimeout(saveTimer);saveTimer=null;
+  if(typeof document!=='undefined'&&$('draftAccessNotice')){
+    $('draftAccessText').textContent=reason+' Schließe andere AA-Tabs. Sichere bei Bedarf deinen sichtbaren Entwurf als JSON, bevor du neu lädst.';
+    $('draftAccessNotice').hidden=false;
+    setBusy(busy);
+  }
+}
+
+async function acquireDraftLock() {
+  // Hold a browser-origin-wide exclusive edit lock. Another V3.4 tab may
+  // read the saved draft but cannot write/reset/import or export stale data.
+  if(typeof navigator==='undefined'||!navigator.locks?.request)return true;
+  return new Promise(resolve=>{
+    let settled=false;
+    const finish=value=>{if(!settled){settled=true;resolve(value);}};
+    try{
+      navigator.locks.request(DRAFT_LOCK_NAME,{mode:'exclusive',ifAvailable:true},async lock=>{
+        if(!lock){finish(false);return;}
+        const hold=new Promise(release=>{draftLockRelease=release;});
+        finish(true);await hold;
+      }).catch(()=>finish(true)); // older/restricted browsers use revision checks + notices
+    }catch(_){finish(true);}
+  });
+}
+
+function bindDraftNotifications(){
+  window.addEventListener('storage',event=>{
+    if(event.key===STORAGE_KEY && ready && draftWritable){
+      blockDraftWrites('Der gespeicherte Entwurf wurde in einem anderen Fenster geändert. Speichern wurde zum Schutz vor Überschreiben gestoppt.');
+    }
+  });
+  if(typeof BroadcastChannel!=='undefined'){
+    try{
+      draftChannel=new BroadcastChannel(DRAFT_LOCK_NAME);
+      draftChannel.onmessage=event=>{
+        if(event.data==='saved'&&ready&&draftWritable)blockDraftWrites('Ein anderes Fenster hat einen Entwurf gespeichert. Speichern wurde gestoppt.');
+      };
+    }catch(_){}
+  }
+  window.addEventListener('pageshow',event=>{if(event.persisted)window.location.reload();});
+}
+
+function notifyDraftSaved(){try{draftChannel?.postMessage('saved');}catch(_){}}
+
+function checkLocalRevision(){
+  if(!localBaselineKnown||!localWritable||storageProtected)return true;
+  try{
+    if(snapshotRevision(readLocal(STORAGE_KEY))===localBaselineRevision)return true;
+  }catch(_){return false;}
+  return false;
+}
+
+async function loadRecovery(){
+  let a=null,b=null;
+  try{a=readLocal(RECOVERY_KEY);}catch(_){}
+  try{b=await dbRead(db,'recovery');}catch(_){}
+  const valid=x=>x&&x.stand&&Array.isArray(x.stand.schritte)&&Number.isFinite(x.savedAt);
+  recoveryRecord=[a,b].filter(valid).sort((x,y)=>y.savedAt-x.savedAt)[0]||null;
+  updateRecoveryUI();
+}
+
+function updateRecoveryUI(){
+  if(typeof document==='undefined'||!$('recoverySummary'))return;
+  $('recoveryBtn').disabled=!recoveryRecord;
+  $('recoverySummary').textContent=recoveryRecord
+    ? 'Letzte Rückfallsicherung: '+(str(recoveryRecord.stand.docNr)||'Ohne Dokumenten-Nr.')+' · '+new Date(recoveryRecord.savedAt).toLocaleString('de-DE')
+    : 'Noch keine automatische Rückfallsicherung vorhanden.';
+}
+
+async function saveRecovery(stand){
+  if(!draftWritable)return false;
+  if(!checkLocalRevision()){
+    blockDraftWrites('Der gespeicherte Entwurf hat sich seit dem Öffnen geändert. Die Rückfallsicherung wurde zum Schutz vor Überschreiben gestoppt.');
+    return false;
+  }
+  const record={stand,savedAt:Math.max(Date.now(),(recoveryRecord?.savedAt||0)+1)};
+  let saved=false;
+  if(db){try{await dbWrite(record,'recovery');saved=true;}catch(_){}}
+  if(!saved){try{localStorage.setItem(RECOVERY_KEY,JSON.stringify(record));saved=true;}catch(_){}}
+  if(saved){recoveryRecord=record;updateRecoveryUI();}
+  return saved;
 }
 
 async function readPreviousDrafts() {
@@ -99,7 +202,7 @@ function updatePreviousDraftControls(){
 async function loadInitialStand() {
   let savedIDB=null, savedLocal=null, readFailed=false;
   let localReadable=true;
-  try { savedLocal=readLocal(STORAGE_KEY); }
+  try { savedLocal=readLocal(STORAGE_KEY);localBaselineKnown=true;localBaselineRevision=snapshotRevision(savedLocal); }
   catch(e){
     readFailed=true;
     // A JSON-corrupt current snapshot must not be silently replaced.
@@ -108,6 +211,7 @@ async function loadInitialStand() {
   try {
     db = await openDraftDB();
     savedIDB = await dbRead();
+    dbBaselineKnown=true;dbBaselineRevision=snapshotRevision(savedIDB);
   } catch (e) {
     if (db) db.close();
     db = null;
@@ -127,7 +231,7 @@ async function loadInitialStand() {
 }
 
 function scheduleSave(immediate = false) {
-  if (!ready || applyingData) return;
+  if (!ready || applyingData || !draftWritable) return;
   if (typeof navigator!=='undefined' && navigator.userActivation?.isActive) requestPersistentStorage();
   dirty = true;
   previewCurrent = false;
@@ -145,7 +249,11 @@ function scheduleSave(immediate = false) {
 function speichernLokal(manual = false) {
   clearTimeout(saveTimer);
   saveTimer = null;
-  if (!ready || applyingData) return Promise.resolve(false);
+  if (!ready || applyingData || !draftWritable) return Promise.resolve(false);
+  if(!checkLocalRevision()){
+    blockDraftWrites('Der gespeicherte Entwurf hat sich seit dem Öffnen geändert. Speichern wurde zum Schutz vor Überschreiben gestoppt.');
+    dirty=true;return Promise.resolve(false);
+  }
   const snapshot = collectStand(), seq = ++saveSeq;
   dirty=true;
   const finish=(success,mode)=>{
@@ -154,11 +262,12 @@ function speichernLokal(manual = false) {
       dirty = !success;
       if (success) {
         storageMode=mode;
+        notifyDraftSaved();
         if (!busy || manual) {
           const time = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
           setStatus('Automatisch gespeichert · '+time+(mode==='indexedDB'?' · großer Bildspeicher':'')+' · bleibt beim nächsten Öffnen erhalten','ok');
         }
-      } else {
+      } else if(draftWritable) {
         setStatus('Entwurf konnte nicht gespeichert werden. Bitte als JSON sichern; der aktuelle Inhalt bleibt im geöffneten Fenster erhalten.', 'error');
       }
     }
@@ -170,6 +279,7 @@ function speichernLokal(manual = false) {
       const serialized=JSON.stringify(snapshot);
       lastSnapshotSize=serialized.length;
       localStorage.setItem(STORAGE_KEY,serialized);
+      localBaselineKnown=true;localBaselineRevision=snapshotRevision(snapshot);
       savingSeq=0;
       return Promise.resolve(finish(true,'localStorage'));
     } catch (_) {
@@ -185,7 +295,7 @@ function speichernLokal(manual = false) {
 }
 
 function flushPendingDraft() {
-  if(ready&&!applyingData&&dirty&&(saveTimer!==null||!savingSeq)) void speichernLokal();
+  if(ready&&draftWritable&&!applyingData&&dirty&&(saveTimer!==null||!savingSeq)) void speichernLokal();
 }
 
 function requestPersistentStorage() {

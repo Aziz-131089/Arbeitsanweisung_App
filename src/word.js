@@ -93,7 +93,8 @@ function buildWordDocument(model, layout) {
     ],{fill:'F8FAFC',valign:middle,px:1.6}),
     cell(headerCols[1],[
       paragraph('ARBEITSANWEISUNG',{size:15,bold:true,align:D.AlignmentType.CENTER,line:273,after:mmToTwip(1)}),
-      paragraph(blank(model.docTitel),{size:11,bold:true,align:D.AlignmentType.CENTER,line:278})
+      paragraph(blank(model.docTitel),{size:11,bold:true,align:D.AlignmentType.CENTER,line:278}),
+      ...(reviewDocument(model).draft?[paragraph('ENTWURF – NICHT FREIGEGEBEN',{size:8.5,bold:true,color:'B91C1C',align:D.AlignmentType.CENTER,line:240,before:mmToTwip(.7)})]:[])
     ],{valign:middle,px:1.6}),
     cell(headerCols[2],[
       model.logo ? imagePara(model.logo,'Unternehmenslogo') : paragraph(blank(model.docFirma),{size:8.5,bold:true,align:D.AlignmentType.CENTER})
@@ -127,7 +128,7 @@ function buildWordDocument(model, layout) {
       ],{valign:middle,px:1.7,py:1.3}),
       cell(footerCols[1],[
         paragraph('GEPRÜFT & FREIGEGEBEN DURCH / DATUM',{size:8,bold:true,line:276,after:mmToTwip(1)}),
-        paragraph(approvalValue(model.freigegebenDurch,model.freigegebenDatum),{size:9,bold:false,line:276})
+        paragraph(documentApprovalValue(model),{size:9,bold:false,line:276})
       ],{valign:middle,px:1.7,py:1.3}),
       cell(footerCols[2],[paragraph(pageRuns,{style:'AAPageNumber',align:D.AlignmentType.RIGHT,line:264,defaultRun:{size:LAYOUT.pageNumberPt,bold:true}})],{valign:middle,px:1.7,py:1.3})
     ])
