@@ -9,7 +9,7 @@ export const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'
 const read=name=>fs.readFile(path.join(root,name),'utf8');
 export const sourceOrder=Object.freeze([
   'config.js','verteiler.js','state.js','form.js','storage.js','steps.js',
-  'bildeditor.js','speech.js','document-model.js','preview.js','word.js','export.js','app.js'
+  'bildeditor.js','speech.js','ai.js','document-model.js','preview.js','word.js','export.js','app.js'
 ]);
 const scriptSafe=s=>s.replace(/<\/script/gi,'<\\/script');
 const cssSafe=s=>s.replace(/<\/style/gi,'<\\/style');

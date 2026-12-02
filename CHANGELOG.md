@@ -1,5 +1,12 @@
 # Änderungshistorie
 
+## V3.5.0 – Optionale KI-Textassistenz (Kandidat, Anbindung deaktiviert)
+
+- KI-Textoptimierung je Tätigkeit und übergreifendem bzw. schrittspezifischem Sicherheitshinweis. Vergleich mit Original, bearbeitbarer Vorschlag, optionale Übernahme und Abbruch ohne Änderung.
+- Bestätigte Stichpunkte werden formuliert; fachliche, numerische und sicherheitsbezogene Angaben dürfen nicht erfunden oder verändert werden. Änderungen numerischer Ausdrücke führen zur Zurückweisung; veränderte Vorschläge setzen vorhandene Freigabedaten zurück.
+- Geschützter Worker-Endpunkt für die OpenAI Responses API, ohne Schlüssel im Browser. Maximal 3000 Zeichen, nur ausgewählter Text nach ausdrücklichem Klick, kein Chatverlauf. Standardmäßig deaktiviert und nur mit gültigem Access-Token, Rate-Limiting-Binding und serverseitigem Secret nutzbar.
+- Tests für deaktivierte KI, Signatur-/Zielgruppenprüfung, API-Payload, Fehler, Texteingabe und Übernahme. Echte Modellanfrage, betriebliche Datenfreigabe und Zugangs-/Kostenkonfiguration sind gesonderte Abnahmeschritte.
+
 ## V3.4.0 – Stabilität und Sicherheit (Kandidat)
 
 - Exklusive Bearbeitung pro Browser-Origin über Web Locks; bei einem zweiten Fenster sichtbarer Sicherungsmodus. Revisionsprüfung und Speicherbenachrichtigungen ergänzen den Schutz bei älteren Browsern und Alt-Tabs.

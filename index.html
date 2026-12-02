@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <title>Arbeitsanweisungs-App · V3.4</title>
+  <title>Arbeitsanweisungs-App · V3.5</title>
   <style>
     :root {
       color-scheme: light;
@@ -49,6 +49,17 @@
     .btn-danger { color: var(--danger); border-color: #f1b4b4; }
     .btn-danger:hover:not(:disabled) { background: #fee2e2; border-color: #dc2626; }
     .btn.active { background: #dbeafe; border-color: #1d4ed8; color: #1e40af; }
+    .btn-ai { background: #f0f7ff; color: #1d4ed8; border-color: #93c5fd; }
+    .ai-step-actions { margin-top: 6px; justify-content: flex-end; }
+    .ai-dialog { width: min(94vw,600px); max-height: 90dvh; overflow-y: auto; margin: auto; padding: 18px; border: 1px solid var(--border); border-radius: 12px; color: var(--text); background: white; box-shadow: 0 16px 48px #0f172a33; }
+    .ai-dialog::backdrop { background: #0f172a88; }
+    .ai-dialog h2 { font-size: 19px; margin: 0 0 10px; }
+    .ai-dialog textarea { display: block; width: 100%; min-height: 100px; resize: vertical; }
+    .ai-dialog textarea[readonly] { background: #f1f5f9; }
+    .ai-message { color: #475569; font-size: 14px; min-height: 1.4em; }
+    .ai-message[data-kind="warning"] { color: #9a3412; }
+    .ai-dialog-actions { margin-top: 14px; justify-content: flex-end; }
+    @media print { .ai-dialog { display: none !important; } }
     .btn.icon-button { min-width: 46px; padding: 9px 10px; }
     .toolbar { padding: 8px; border: 1px solid var(--border); background: white; border-radius: var(--radius); display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
     .tabs { display: flex; gap: 3px; padding: 3px; border-radius: 7px; background: #e8edf3; }
@@ -254,7 +265,7 @@
     <header class="app-header">
       <div>
         <div class="eyebrow">Qualitätsmanagement · Fertigung</div>
-        <h1>Arbeitsanweisungs-App <span class="test-tag">V3.4</span></h1>
+        <h1>Arbeitsanweisungs-App <span class="test-tag">V3.5</span></h1>
         <div class="app-badge" id="kopfKurz">Arbeitsanweisung</div>
       </div>
     </header>
@@ -367,6 +378,7 @@
         <textarea id="psaFeld" placeholder="Bestätigte Sicherheits- und PSA-Vorgaben erfassen …"></textarea>
         <div class="button-row" style="margin-top:8px">
           <button type="button" class="btn btn-danger" data-speech="psaFeld">🎙 Einsprechen (optional)</button>
+          <button type="button" class="btn btn-ai" data-ai-field="psaFeld">✨ KI-Text optimieren</button>
         </div>
       </details>
       <div class="section-bar">
@@ -420,6 +432,23 @@
       </div>
     </section>
   </main>
+  <dialog id="aiDialog" class="ai-dialog" aria-labelledby="aiTitle" aria-describedby="aiPrivacy">
+    <h2 id="aiTitle">KI-Text optimieren</h2>
+    <p id="aiPrivacy" class="hint">Nur der unten stehende Text wird auf deine ausdrückliche Anforderung über Cloudflare an OpenAI übermittelt. Keine Fotos, Dokumentdaten oder anderen Arbeitsschritte. Nur freigegebene, nicht vertrauliche Texte verwenden.</p>
+    <label for="aiOriginal">Originaltext</label>
+    <textarea id="aiOriginal" readonly rows="4"></textarea>
+    <p id="aiMessage" class="ai-message" role="status" aria-live="polite"></p>
+    <div id="aiResultArea" hidden>
+      <label for="aiResult">KI-Vorschlag (bearbeitbar)</label>
+      <textarea id="aiResult" rows="5"></textarea>
+      <p class="hint"><strong>Fachlich prüfen:</strong> Maße, Reihenfolge, Prüfmerkmale und Sicherheitsvorgaben mit dem Original abgleichen. Beim Übernehmen werden vorhandene Freigabedaten zurückgesetzt.</p>
+    </div>
+    <div class="button-row ai-dialog-actions">
+      <button id="aiGenerate" class="btn btn-ai" type="button" disabled>Vorschlag erstellen</button>
+      <button id="aiApply" class="btn btn-blue" type="button" hidden disabled>Übernehmen</button>
+      <button id="aiCancel" class="btn" type="button">Schließen</button>
+    </div>
+  </dialog>
   <div id="measureBin" class="measure-bin" aria-hidden="true"></div>
   <div id="printFallback">Bitte erzeugen Sie die aktuelle Druckansicht über die Schaltfläche „Drucken“ in der Arbeitsanweisungs-App.</div>
   <noscript>Diese App benötigt JavaScript für die Bildbearbeitung und den Word-Export.</noscript>
@@ -23529,9 +23558,10 @@ var __async = (__this, __arguments, generator) => {
   <script>
 'use strict';
 
-// Version 3.4 of the supplied Vanilla-JS editor. The prior HTML files and browser
+// Version 3.5 of the supplied Vanilla-JS editor. The prior HTML files and browser
 // drafts remain untouched; the generated index.html is a standalone candidate.
-// All images, draft data, preview and DOCX generation stay in the browser.
+// Drafts, images, preview and DOCX stay in the browser. The optional AI tool
+// sends only the selected text after an explicit request; no keys live here.
 const STORAGE_KEY_V1 = 'aa_fw_014_rdm02_stand_v1';
 const STORAGE_KEY_V2 = 'arbeitsanweisung_v2_testentwurf';
 const STORAGE_KEY = 'arbeitsanweisung_v3_entwurf';
@@ -23768,7 +23798,7 @@ function aktualisiereKopfKurz() {
   const summary = [nr, shortPlace].filter(Boolean).join(' · ') || 'Neue Arbeitsanweisung';
   $('kopfKurz').textContent = summary;
   $('kopfSummary').textContent = 'Kopfdaten: ' + summary;
-  document.title = (nr || 'Arbeitsanweisung') + (place ? ' – ' + place : '') + ' · V3.4';
+  document.title = (nr || 'Arbeitsanweisung') + (place ? ' – ' + place : '') + ' · V3.5';
 }
 
 function collectStand() {
@@ -24167,12 +24197,12 @@ function schrittHinzufuegen(values = emptyStep(), save = true) {
     '<p class="photo-status" id="' + id('photoStatus') + '" aria-live="polite"></p></div>' +
     '<div class="step-fields"><div class="field"><label for="' + id('kurztitel') + '">Kurztitel (optional)</label><input id="' + id('kurztitel') + '" maxlength="120" type="text" placeholder="z. B. Bauteil prüfen"></div><div class="field"><div class="field-heading">' +
     '<label for="' + id('taetigkeit') + '">Tätigkeitsbeschreibung</label><button class="btn speech-step" type="button">🎙 Einsprechen</button></div>' +
-    '<textarea id="' + id('taetigkeit') + '" placeholder="Was ist in diesem Schritt zu tun?"></textarea></div>' +
+    '<textarea id="' + id('taetigkeit') + '" placeholder="Was ist in diesem Schritt zu tun?"></textarea><div class="button-row ai-step-actions"><button class="btn btn-ai" type="button" data-ai-field="' + id('taetigkeit') + '">✨ KI-Text optimieren</button></div></div>' +
     '<div class="field"><label for="' + id('werkzeuge') + '">Werkzeuge / Hilfsmittel</label>' +
     '<input id="' + id('werkzeuge') + '" type="text" placeholder="Optional"></div>' +
     '<details class="step-extra"><summary>Schrittspezifische Sicherheit / PSA (optional)</summary>' +
     '<label for="' + id('sicherheit') + '" class="visually-hidden">Sicherheit / PSA für diesen Schritt</label>' +
-    '<textarea id="' + id('sicherheit') + '" placeholder="Optional – bestätigte Hinweise"></textarea></details></div></div>' +
+    '<textarea id="' + id('sicherheit') + '" placeholder="Optional – bestätigte Hinweise"></textarea><div class="button-row ai-step-actions"><button class="btn btn-ai" type="button" data-ai-field="' + id('sicherheit') + '">✨ KI-Text optimieren</button></div></details></div></div>' +
     '<div id="' + id('editor') + '" class="editor-box" hidden>' +
     '<div class="button-row"><button type="button" class="btn active tool-circle" aria-pressed="true">Roter Kreis</button>' +
     '<button type="button" class="btn tool-arrow" aria-pressed="false">Roter Pfeil</button>' +
@@ -24857,6 +24887,131 @@ function einsprechen(feldId, button) {
     button.textContent = '🎙 Einsprechen';
     setStatus('Spracheingabe konnte nicht gestartet werden.', 'warning');
   }
+}
+
+// Optional, explicitly requested editing assistance. This transient UI is never
+// part of the stored draft. There is no client-side OpenAI key or direct API call.
+let aiSession = null;
+const AI_MAX_TEXT = 3000;
+
+function aiMessage(text, kind = '') {
+  $('aiMessage').textContent = text;
+  $('aiMessage').dataset.kind = kind;
+}
+
+function aiFieldKind(id) {
+  if (id === 'psaFeld' || /^sicherheit-\d+$/.test(id)) return 'sicherheit';
+  if (/^taetigkeit-\d+$/.test(id)) return 'taetigkeit';
+  return null;
+}
+
+async function openAiDialog(id) {
+  if (!ready || busy || !draftWritable || aiSession) return;
+  const field = $(id), kind = aiFieldKind(id);
+  if (!field || !kind) return;
+  if (recognition) { setStatus('Bitte zuerst die Spracheingabe beenden.', 'warning'); return; }
+  const original = field.value;
+  if (!original.trim()) { setStatus('Bitte zuerst Stichpunkte eingeben oder den Text einsprechen.', 'warning'); field.focus(); return; }
+  if (original.length > AI_MAX_TEXT) { setStatus('Der Text ist zu lang für einen einzelnen KI-Vorschlag (max. 3000 Zeichen).', 'warning'); field.focus(); return; }
+  if (typeof $('aiDialog').showModal !== 'function') { setStatus('Dieser Browser unterstützt den KI-Dialog nicht. Die manuelle Bearbeitung bleibt verfügbar.', 'warning'); return; }
+  const session = {field, kind, original, controller: null, enabled: false};
+  aiSession = session;
+  $('aiTitle').textContent = kind === 'sicherheit' ? 'KI-Text optimieren · Sicherheit / PSA' : 'KI-Text optimieren · Tätigkeit';
+  $('aiOriginal').value = original;
+  $('aiResult').value = '';
+  $('aiResultArea').hidden = true;
+  $('aiApply').hidden = true;
+  $('aiApply').disabled = true;
+  $('aiGenerate').disabled = true;
+  aiMessage('KI-Verfügbarkeit wird geprüft …');
+  $('aiDialog').showModal();
+  // Availability check contains no document content.
+  try {
+    const response = await fetch('/api/ki/status', {cache:'no-store', credentials:'same-origin', redirect:'error', signal:AbortSignal.timeout(6000)});
+    if (!response.ok) throw new Error('status');
+    const data = await response.json();
+    if (aiSession !== session) return;
+    session.enabled = data.enabled === true;
+    $('aiGenerate').disabled = !session.enabled;
+    aiMessage(session.enabled ? 'Bereit. Mit „Vorschlag erstellen“ sendest du den Originaltext an OpenAI.' : 'KI noch nicht aktiviert. Die manuelle Bearbeitung und Spracheingabe bleiben verfügbar.', session.enabled ? '' : 'warning');
+  } catch (_) {
+    if (aiSession === session) aiMessage('KI-Dienst nicht verfügbar. Die manuelle Bearbeitung bleibt verfügbar.', 'warning');
+  }
+}
+
+async function generateAiSuggestion() {
+  const session = aiSession;
+  if (!session?.enabled || session.controller || !draftWritable || busy) return;
+  const controller = new AbortController();
+  session.controller = controller;
+  const timeout = setTimeout(()=>controller.abort(), 25000);
+  $('aiGenerate').disabled = true;
+  $('aiApply').disabled = true;
+  $('aiResultArea').hidden = true;
+  $('aiApply').hidden = true;
+  $('aiResult').value = '';
+  aiMessage('KI-Vorschlag wird erstellt …');
+  try {
+    const response = await fetch('/api/ki/optimize', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({kind:session.kind,text:session.original}),
+      credentials:'same-origin', cache:'no-store', redirect:'error', signal:controller.signal
+    });
+    const data = await response.json();
+    if (aiSession !== session || controller.signal.aborted) return;
+    if (!response.ok || typeof data.suggestion !== 'string' || !data.suggestion.trim() || data.suggestion.length > 6000) {
+      const message = typeof data.error === 'string' && data.error.length < 240 ? data.error : 'Kein gültiger KI-Vorschlag verfügbar.';
+      aiMessage(message, 'warning'); return;
+    }
+    $('aiResult').value = data.suggestion;
+    $('aiResultArea').hidden = false;
+    $('aiApply').hidden = false;
+    $('aiApply').disabled = false;
+    aiMessage('Vorschlag erstellt. Bitte fachlich mit dem Original abgleichen.');
+  } catch (_) {
+    if (aiSession === session) aiMessage('KI-Anfrage fehlgeschlagen oder Zeitlimit erreicht. Der Originaltext bleibt unverändert.', 'warning');
+  } finally {
+    clearTimeout(timeout);
+    if (aiSession === session) { session.controller = null; $('aiGenerate').disabled = !session.enabled; }
+  }
+}
+
+function applyAiSuggestion() {
+  const session = aiSession;
+  if (!session || session.controller || !ready || !draftWritable || busy || $('aiApply').disabled) return;
+  const suggestion = $('aiResult').value.trim();
+  if (!suggestion || suggestion.length > 6000) { aiMessage('Bitte einen gültigen Vorschlag eingeben.', 'warning'); return; }
+  if ($(session.field.id) !== session.field || session.field.value !== session.original) {
+    aiMessage('Der ursprüngliche Text hat sich inzwischen geändert. Bitte den Dialog schließen und erneut öffnen.', 'warning'); return;
+  }
+  const changed = suggestion !== session.original.trim();
+  if (changed) {
+    // A changed AA must not inherit a previously recorded release.
+    $('freigegebenDurch').value = '';
+    $('freigegebenDatum').value = '';
+    session.field.value = suggestion;
+    session.field.dispatchEvent(new Event('input',{bubbles:true}));
+  }
+  $('aiDialog').close();
+  setStatus(changed ? 'KI-Vorschlag übernommen. Fachliche Freigabe erforderlich.' : 'Text unverändert.', 'ok');
+}
+
+function closeAiSession() {
+  if (aiSession?.controller) aiSession.controller.abort();
+  aiSession = null;
+  $('aiOriginal').value = '';
+  $('aiResult').value = '';
+}
+
+function bindAiUI() {
+  $('editorPanel').addEventListener('click', event=>{
+    const button = event.target.closest('[data-ai-field]');
+    if (button) void openAiDialog(button.dataset.aiField);
+  });
+  $('aiGenerate').addEventListener('click', ()=>{ void generateAiSuggestion(); });
+  $('aiApply').addEventListener('click', applyAiSuggestion);
+  $('aiCancel').addEventListener('click', ()=>$('aiDialog').close());
+  $('aiDialog').addEventListener('close', closeAiSession);
 }
 
 // Shared document model. Empty input cards are not exported; existing content is
@@ -25618,6 +25773,7 @@ async function entwurfZuruecksetzen() {
 
 function bindUI() {
   bindVerteilerUI();
+  bindAiUI();
   for (const id of META_IDS) {
     $(id).addEventListener('input',()=>{
       if (['docNr','docTitel','docArbeitsplatz'].includes(id)) aktualisiereKopfKurz();

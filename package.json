@@ -1,6 +1,6 @@
 {
   "name": "dedak2-arbeitsanweisung",
-  "version": "3.4.0",
+  "version": "3.5.0",
   "private": true,
   "type": "module",
   "description": "Mobile Arbeitsanweisungs-App mit lokalem Entwurf und nativem Word-Export",

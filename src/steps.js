@@ -19,12 +19,12 @@ function schrittHinzufuegen(values = emptyStep(), save = true) {
     '<p class="photo-status" id="' + id('photoStatus') + '" aria-live="polite"></p></div>' +
     '<div class="step-fields"><div class="field"><label for="' + id('kurztitel') + '">Kurztitel (optional)</label><input id="' + id('kurztitel') + '" maxlength="120" type="text" placeholder="z. B. Bauteil prüfen"></div><div class="field"><div class="field-heading">' +
     '<label for="' + id('taetigkeit') + '">Tätigkeitsbeschreibung</label><button class="btn speech-step" type="button">🎙 Einsprechen</button></div>' +
-    '<textarea id="' + id('taetigkeit') + '" placeholder="Was ist in diesem Schritt zu tun?"></textarea></div>' +
+    '<textarea id="' + id('taetigkeit') + '" placeholder="Was ist in diesem Schritt zu tun?"></textarea><div class="button-row ai-step-actions"><button class="btn btn-ai" type="button" data-ai-field="' + id('taetigkeit') + '">✨ KI-Text optimieren</button></div></div>' +
     '<div class="field"><label for="' + id('werkzeuge') + '">Werkzeuge / Hilfsmittel</label>' +
     '<input id="' + id('werkzeuge') + '" type="text" placeholder="Optional"></div>' +
     '<details class="step-extra"><summary>Schrittspezifische Sicherheit / PSA (optional)</summary>' +
     '<label for="' + id('sicherheit') + '" class="visually-hidden">Sicherheit / PSA für diesen Schritt</label>' +
-    '<textarea id="' + id('sicherheit') + '" placeholder="Optional – bestätigte Hinweise"></textarea></details></div></div>' +
+    '<textarea id="' + id('sicherheit') + '" placeholder="Optional – bestätigte Hinweise"></textarea><div class="button-row ai-step-actions"><button class="btn btn-ai" type="button" data-ai-field="' + id('sicherheit') + '">✨ KI-Text optimieren</button></div></details></div></div>' +
     '<div id="' + id('editor') + '" class="editor-box" hidden>' +
     '<div class="button-row"><button type="button" class="btn active tool-circle" aria-pressed="true">Roter Kreis</button>' +
     '<button type="button" class="btn tool-arrow" aria-pressed="false">Roter Pfeil</button>' +
