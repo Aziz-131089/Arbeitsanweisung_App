@@ -61,7 +61,10 @@ function dbWrite(stand) {
 
 function readLocal(key) {
   const raw = localStorage.getItem(key);
-  return raw ? JSON.parse(raw) : null;
+  if (raw === null) return null;
+  const draft = JSON.parse(raw);
+  if (!draft || typeof draft !== 'object') throw new Error('Ungültiger lokaler Entwurf.');
+  return draft;
 }
 
 function newestDraft(...drafts) {

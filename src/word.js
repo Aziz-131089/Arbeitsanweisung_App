@@ -1,6 +1,11 @@
 // Native Word generation. The docx library is bundled in the same HTML file.
 // The document is not a screenshot: text, rows, pictures, header and footer are
 // individual Word elements. Word itself calculates its final page breaks.
+// XML 1.0 excludes most control characters and isolated UTF-16 surrogates.
+function wordText(value) {
+  return String(value ?? '').replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\uD800-\uDFFF\uFFFE\uFFFF]/gu, '\uFFFD');
+}
+
 function buildWordDocument(model, layout) {
   if (typeof docx === 'undefined') throw new Error('Der Word-Exporter konnte nicht geladen werden.');
   const D = docx;
@@ -22,7 +27,7 @@ function buildWordDocument(model, layout) {
     sizeComplexScript:Math.round((options.size || 10)*2)
   });
   function runs(text, options={}) {
-    return String(text === undefined ? '' : text).replace(/\r\n?/g,'\n').split('\n').map((line,i)=>
+    return wordText(text).replace(/\r\n?/g,'\n').split('\n').map((line,i)=>
       new D.TextRun({ ...runOpts(options), text:line, break:i ? 1 : undefined }));
   }
   function paragraph(text='', options={}) {
@@ -165,8 +170,8 @@ function buildWordDocument(model, layout) {
   if (!stepRows.length) stepRows.push(row([cell(totalWidth,[paragraph('Noch keine Arbeitsschritte erfasst.',{align:D.AlignmentType.CENTER})],{span:3})]));
   body.push(table(stepCols,[stepHead,...stepRows]));
   return new D.Document({
-    title:model.docTitel || 'Arbeitsanweisung', subject:model.docNr || '',
-    creator:model.erstelltDurch || '', description:'Arbeitsanweisung',
+    title:wordText(model.docTitel || 'Arbeitsanweisung'), subject:wordText(model.docNr),
+    creator:wordText(model.erstelltDurch), description:'Arbeitsanweisung',
     features:{updateFields:true}, compatabilityModeVersion:15,
     styles:{
       default:{document:{run:{font:LAYOUT.font,size:20,color:'000000'},paragraph:{spacing:{after:0,line:283}}}},

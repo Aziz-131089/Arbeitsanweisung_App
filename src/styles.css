@@ -52,7 +52,7 @@
     .status-note[data-kind="warning"] { color: #92400e; }
     .card { border: 1px solid var(--border); background: var(--card); border-radius: var(--radius); margin-bottom: 13px; }
     details.kopfdaten, details.fussdaten { padding: 14px 16px; }
-    details > summary { font-size: 16px; font-weight: 700; cursor: pointer; padding: 11px 0; min-height: 46px; }
+    details > summary { overflow-wrap: anywhere; font-size: 16px; font-weight: 700; cursor: pointer; padding: 11px 0; min-height: 46px; }
     .summary-note { font-size: 13px; color: var(--muted); margin: 2px 0 0 17px; }
     .kopf-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px 15px; margin-top: 16px; }
     .kopf-full { grid-column: 1 / -1; }
@@ -226,7 +226,7 @@
       html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
       body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       .app-shell { max-width: none; margin: 0; padding: 0; }
-      .app-header, .toolbar, .status-note, #editorPanel, .preview-toolbar, .preview-message, .measure-bin, #initialLoading { display: none !important; }
+      .app-header, .toolbar, .status-note, #editorPanel, .preview-toolbar, .preview-layout, .preview-message, .measure-bin, #initialLoading { display: none !important; }
       #previewPanel { display: block !important; }
       body:not([data-print-ready="true"]) #previewPanel { display: none !important; }
       body:not([data-print-ready="true"]) #printFallback { display: block; padding: 15mm; color: #000; }

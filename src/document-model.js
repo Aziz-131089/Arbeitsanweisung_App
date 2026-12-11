@@ -24,7 +24,7 @@ function photoPrintDimensions(photo,cols, mode='gross') {
 
 async function collectDocument() {
   await waitForImages();
-  const model = collectStand();
+  const model = collectMetadata();
   model.rows = [];
   for (const card of $('schritteListe').querySelectorAll('.step-card')) {
     const nr = Number(card.dataset.stepId), st = bildStatus[nr];
