@@ -13,12 +13,17 @@ function aktualisiereKopfKurz() {
   document.title = (nr || 'Arbeitsanweisung') + (place ? ' – ' + place : '') + ' · V__APP_VERSION__';
 }
 
-function collectStand() {
-  lastSnapshotAt=Math.max(Date.now(),lastSnapshotAt+1);
-  const stand = { version: DATA_VERSION, updatedAt: lastSnapshotAt, logoDataUrl, schritte: [] };
+function collectMetadata() {
+  const stand = {};
   for (const id of META_IDS) stand[id] = $(id).value;
   stand.verteiler = verteilerText(stand.verteiler);
   stand.verteilerAlt = $('verteiler').dataset.previous || '';
+  return stand;
+}
+
+function collectStand() {
+  lastSnapshotAt=Math.max(Date.now(),lastSnapshotAt+1);
+  const stand = { ...collectMetadata(), version: DATA_VERSION, updatedAt: lastSnapshotAt, logoDataUrl, schritte: [] };
   for (const card of $('schritteListe').querySelectorAll('.step-card')) {
     const id = Number(card.dataset.stepId), st = bildStatus[id];
     if (!st) continue;

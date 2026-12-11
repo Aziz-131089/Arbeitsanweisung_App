@@ -82,7 +82,7 @@ async function printDocument() {
     showPanel('preview',true);
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     // Wait for embedded images to decode, including on a slower phone.
-    await Promise.all(Array.from($('previewSheets').querySelectorAll('img')).map(img=>img.decode ? img.decode().catch(()=>{}) : Promise.resolve()));
+    await Promise.all(Array.from($('previewSheets').querySelectorAll('img')).map(img=>img.decode ? img.decode() : Promise.resolve()));
     setStatus('Druckansicht bereit.','ok');
     window.print();
   } catch (error) {setStatus(error.message || 'Druckansicht fehlgeschlagen.','error');}
@@ -98,6 +98,15 @@ async function backupDraft() {
     downloadBlob(new Blob([JSON.stringify(stand,null,2)],{type:'application/json'}),fileBase(stand)+'_Entwurf.json');
     setStatus('JSON-Sicherung einschließlich Fotos und Markierungen erstellt.','ok');
   } catch (error) {setStatus('Sicherung konnte nicht erstellt werden.','error');}
+}
+
+async function validateDraftImages(stand) {
+  // Check every embedded image before replacing the visible or saved draft.
+  // Decode sequentially to limit peak memory during validation.
+  if (stand.logoDataUrl) await loadImage(stand.logoDataUrl);
+  for (const step of stand.schritte) {
+    if (step.bildDataUrl) await loadImage(step.bildDataUrl);
+  }
 }
 
 async function adoptDraft(stand,successMessage) {
@@ -120,6 +129,7 @@ async function importDraft(event) {
     const parsed=normalizeStand(JSON.parse(await file.text()));
     if (!confirm('Den aktuellen Entwurf durch die ausgewählte Sicherung ersetzen?')) return;
     setStatus('Entwurf und Fotos werden geladen …');
+    await validateDraftImages(parsed);
     await adoptDraft(parsed,'Entwurf aus Sicherung geladen.');
   } catch (error) {setStatus(error.message || 'Sicherung konnte nicht geladen werden.','error');}
   finally {setBusy(false);}

@@ -60,7 +60,7 @@
     .status-note[data-kind="warning"] { color: #92400e; }
     .card { border: 1px solid var(--border); background: var(--card); border-radius: var(--radius); margin-bottom: 13px; }
     details.kopfdaten, details.fussdaten { padding: 14px 16px; }
-    details > summary { font-size: 16px; font-weight: 700; cursor: pointer; padding: 11px 0; min-height: 46px; }
+    details > summary { overflow-wrap: anywhere; font-size: 16px; font-weight: 700; cursor: pointer; padding: 11px 0; min-height: 46px; }
     .summary-note { font-size: 13px; color: var(--muted); margin: 2px 0 0 17px; }
     .kopf-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px 15px; margin-top: 16px; }
     .kopf-full { grid-column: 1 / -1; }
@@ -234,7 +234,7 @@
       html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
       body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       .app-shell { max-width: none; margin: 0; padding: 0; }
-      .app-header, .toolbar, .status-note, #editorPanel, .preview-toolbar, .preview-message, .measure-bin, #initialLoading { display: none !important; }
+      .app-header, .toolbar, .status-note, #editorPanel, .preview-toolbar, .preview-layout, .preview-message, .measure-bin, #initialLoading { display: none !important; }
       #previewPanel { display: block !important; }
       body:not([data-print-ready="true"]) #previewPanel { display: none !important; }
       body:not([data-print-ready="true"]) #printFallback { display: block; padding: 15mm; color: #000; }
@@ -23700,8 +23700,10 @@ function normalizeStand(raw) {
     throw new Error('Die Datei enthält keinen gültigen Arbeitsanweisungs-Entwurf.');
   }
   if (raw.schritte.length > 250) throw new Error('Der Entwurf enthält mehr als 250 Arbeitsschritte.');
-  if (Number(raw.version || 1) > DATA_VERSION) throw new Error('Der Entwurf stammt aus einer neueren App-Version.');
-  const legacy = Number(raw.version || 1) < 2;
+  const version = Number(raw.version ?? 1);
+  if (!Number.isInteger(version) || version < 1) throw new Error('Ungültige Entwurfsversion.');
+  if (version > DATA_VERSION) throw new Error('Der Entwurf stammt aus einer neueren App-Version.');
+  const legacy = version < 2;
   const normalized = defaultStand(legacy);
   for (const id of META_IDS) if (typeof raw[id] === 'string') normalized[id] = raw[id];
   normalized.docBildgroesse=normalized.docBildgroesse==='kompakt'?'kompakt':'gross';
@@ -23717,9 +23719,9 @@ function normalizeStand(raw) {
     if (!isImageData(raw.logoDataUrl)) throw new Error('Das gespeicherte Unternehmenslogo ist ungültig.');
     normalized.logoDataUrl = raw.logoDataUrl;
   }
-  normalized.updatedAt = finite(raw.updatedAt) ? raw.updatedAt : 0;
+  normalized.updatedAt = Number.isSafeInteger(raw.updatedAt) && raw.updatedAt >= 0 && raw.updatedAt <= 8640000000000000 ? raw.updatedAt : 0;
   normalized.schritte = raw.schritte.map(s => {
-    if (!s || typeof s !== 'object') throw new Error('Ungültiger Arbeitsschritt im Entwurf.');
+    if (!s || typeof s !== 'object' || Array.isArray(s)) throw new Error('Ungültiger Arbeitsschritt im Entwurf.');
     if (s.bildDataUrl && !isImageData(s.bildDataUrl)) throw new Error('Der Entwurf enthält ein nicht unterstütztes Bildformat.');
     return {
       kurztitel:str(s.kurztitel).slice(0,120), taetigkeit: str(s.taetigkeit), werkzeuge: str(s.werkzeuge), sicherheit: str(s.sicherheit),
@@ -23749,12 +23751,17 @@ function aktualisiereKopfKurz() {
   document.title = (nr || 'Arbeitsanweisung') + (place ? ' – ' + place : '') + ' · V3.3';
 }
 
-function collectStand() {
-  lastSnapshotAt=Math.max(Date.now(),lastSnapshotAt+1);
-  const stand = { version: DATA_VERSION, updatedAt: lastSnapshotAt, logoDataUrl, schritte: [] };
+function collectMetadata() {
+  const stand = {};
   for (const id of META_IDS) stand[id] = $(id).value;
   stand.verteiler = verteilerText(stand.verteiler);
   stand.verteilerAlt = $('verteiler').dataset.previous || '';
+  return stand;
+}
+
+function collectStand() {
+  lastSnapshotAt=Math.max(Date.now(),lastSnapshotAt+1);
+  const stand = { ...collectMetadata(), version: DATA_VERSION, updatedAt: lastSnapshotAt, logoDataUrl, schritte: [] };
   for (const card of $('schritteListe').querySelectorAll('.step-card')) {
     const id = Number(card.dataset.stepId), st = bildStatus[id];
     if (!st) continue;
@@ -23833,7 +23840,10 @@ function dbWrite(stand) {
 
 function readLocal(key) {
   const raw = localStorage.getItem(key);
-  return raw ? JSON.parse(raw) : null;
+  if (raw === null) return null;
+  const draft = JSON.parse(raw);
+  if (!draft || typeof draft !== 'object') throw new Error('Ungültiger lokaler Entwurf.');
+  return draft;
 }
 
 function newestDraft(...drafts) {
@@ -24753,7 +24763,7 @@ function photoPrintDimensions(photo,cols, mode='gross') {
 
 async function collectDocument() {
   await waitForImages();
-  const model = collectStand();
+  const model = collectMetadata();
   model.rows = [];
   for (const card of $('schritteListe').querySelectorAll('.step-card')) {
     const nr = Number(card.dataset.stepId), st = bildStatus[nr];
@@ -25069,6 +25079,11 @@ function fitPreview() {
 // Native Word generation. The docx library is bundled in the same HTML file.
 // The document is not a screenshot: text, rows, pictures, header and footer are
 // individual Word elements. Word itself calculates its final page breaks.
+// XML 1.0 excludes most control characters and isolated UTF-16 surrogates.
+function wordText(value) {
+  return String(value ?? '').replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\uD800-\uDFFF\uFFFE\uFFFF]/gu, '\uFFFD');
+}
+
 function buildWordDocument(model, layout) {
   if (typeof docx === 'undefined') throw new Error('Der Word-Exporter konnte nicht geladen werden.');
   const D = docx;
@@ -25090,7 +25105,7 @@ function buildWordDocument(model, layout) {
     sizeComplexScript:Math.round((options.size || 10)*2)
   });
   function runs(text, options={}) {
-    return String(text === undefined ? '' : text).replace(/\r\n?/g,'\n').split('\n').map((line,i)=>
+    return wordText(text).replace(/\r\n?/g,'\n').split('\n').map((line,i)=>
       new D.TextRun({ ...runOpts(options), text:line, break:i ? 1 : undefined }));
   }
   function paragraph(text='', options={}) {
@@ -25233,8 +25248,8 @@ function buildWordDocument(model, layout) {
   if (!stepRows.length) stepRows.push(row([cell(totalWidth,[paragraph('Noch keine Arbeitsschritte erfasst.',{align:D.AlignmentType.CENTER})],{span:3})]));
   body.push(table(stepCols,[stepHead,...stepRows]));
   return new D.Document({
-    title:model.docTitel || 'Arbeitsanweisung', subject:model.docNr || '',
-    creator:model.erstelltDurch || '', description:'Arbeitsanweisung',
+    title:wordText(model.docTitel || 'Arbeitsanweisung'), subject:wordText(model.docNr),
+    creator:wordText(model.erstelltDurch), description:'Arbeitsanweisung',
     features:{updateFields:true}, compatabilityModeVersion:15,
     styles:{
       default:{document:{run:{font:LAYOUT.font,size:20,color:'000000'},paragraph:{spacing:{after:0,line:283}}}},
@@ -25336,7 +25351,7 @@ async function printDocument() {
     showPanel('preview',true);
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     // Wait for embedded images to decode, including on a slower phone.
-    await Promise.all(Array.from($('previewSheets').querySelectorAll('img')).map(img=>img.decode ? img.decode().catch(()=>{}) : Promise.resolve()));
+    await Promise.all(Array.from($('previewSheets').querySelectorAll('img')).map(img=>img.decode ? img.decode() : Promise.resolve()));
     setStatus('Druckansicht bereit.','ok');
     window.print();
   } catch (error) {setStatus(error.message || 'Druckansicht fehlgeschlagen.','error');}
@@ -25352,6 +25367,15 @@ async function backupDraft() {
     downloadBlob(new Blob([JSON.stringify(stand,null,2)],{type:'application/json'}),fileBase(stand)+'_Entwurf.json');
     setStatus('JSON-Sicherung einschließlich Fotos und Markierungen erstellt.','ok');
   } catch (error) {setStatus('Sicherung konnte nicht erstellt werden.','error');}
+}
+
+async function validateDraftImages(stand) {
+  // Check every embedded image before replacing the visible or saved draft.
+  // Decode sequentially to limit peak memory during validation.
+  if (stand.logoDataUrl) await loadImage(stand.logoDataUrl);
+  for (const step of stand.schritte) {
+    if (step.bildDataUrl) await loadImage(step.bildDataUrl);
+  }
 }
 
 async function adoptDraft(stand,successMessage) {
@@ -25374,6 +25398,7 @@ async function importDraft(event) {
     const parsed=normalizeStand(JSON.parse(await file.text()));
     if (!confirm('Den aktuellen Entwurf durch die ausgewählte Sicherung ersetzen?')) return;
     setStatus('Entwurf und Fotos werden geladen …');
+    await validateDraftImages(parsed);
     await adoptDraft(parsed,'Entwurf aus Sicherung geladen.');
   } catch (error) {setStatus(error.message || 'Sicherung konnte nicht geladen werden.','error');}
   finally {setBusy(false);}
@@ -25390,6 +25415,7 @@ async function restorePreviousDraft(source) {
     const label=source==='v1'?'GitHub-Version V1':'Testversion V2';
     if(!confirm('Den aktuellen Entwurf durch eine Kopie aus der '+label+' ersetzen? Der alte Entwurf bleibt erhalten.'))return;
     setStatus('Älterer Entwurf wird übernommen …');
+    await validateDraftImages(normalized);
     await adoptDraft(normalized,'Entwurf aus der '+label+' übernommen. Ursprünglicher Entwurf unverändert.');
   }catch(e){setStatus(e.message,'error');}
   finally{updatePreviousDraftControls();setBusy(false);}

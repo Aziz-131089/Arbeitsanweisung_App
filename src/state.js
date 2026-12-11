@@ -100,8 +100,10 @@ function normalizeStand(raw) {
     throw new Error('Die Datei enthält keinen gültigen Arbeitsanweisungs-Entwurf.');
   }
   if (raw.schritte.length > 250) throw new Error('Der Entwurf enthält mehr als 250 Arbeitsschritte.');
-  if (Number(raw.version || 1) > DATA_VERSION) throw new Error('Der Entwurf stammt aus einer neueren App-Version.');
-  const legacy = Number(raw.version || 1) < 2;
+  const version = Number(raw.version ?? 1);
+  if (!Number.isInteger(version) || version < 1) throw new Error('Ungültige Entwurfsversion.');
+  if (version > DATA_VERSION) throw new Error('Der Entwurf stammt aus einer neueren App-Version.');
+  const legacy = version < 2;
   const normalized = defaultStand(legacy);
   for (const id of META_IDS) if (typeof raw[id] === 'string') normalized[id] = raw[id];
   normalized.docBildgroesse=normalized.docBildgroesse==='kompakt'?'kompakt':'gross';
@@ -117,9 +119,9 @@ function normalizeStand(raw) {
     if (!isImageData(raw.logoDataUrl)) throw new Error('Das gespeicherte Unternehmenslogo ist ungültig.');
     normalized.logoDataUrl = raw.logoDataUrl;
   }
-  normalized.updatedAt = finite(raw.updatedAt) ? raw.updatedAt : 0;
+  normalized.updatedAt = Number.isSafeInteger(raw.updatedAt) && raw.updatedAt >= 0 && raw.updatedAt <= 8640000000000000 ? raw.updatedAt : 0;
   normalized.schritte = raw.schritte.map(s => {
-    if (!s || typeof s !== 'object') throw new Error('Ungültiger Arbeitsschritt im Entwurf.');
+    if (!s || typeof s !== 'object' || Array.isArray(s)) throw new Error('Ungültiger Arbeitsschritt im Entwurf.');
     if (s.bildDataUrl && !isImageData(s.bildDataUrl)) throw new Error('Der Entwurf enthält ein nicht unterstütztes Bildformat.');
     return {
       kurztitel:str(s.kurztitel).slice(0,120), taetigkeit: str(s.taetigkeit), werkzeuge: str(s.werkzeuge), sicherheit: str(s.sicherheit),

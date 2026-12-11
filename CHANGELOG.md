@@ -1,5 +1,12 @@
 # Änderungshistorie
 
+## V3.3.1 – Entwicklungsstand, 11.12.2026
+
+- Lange Kennungen umbrechen und Bildgrößenwahl im Druck ausblenden.
+- Bilder vor bestätigter Übernahme aus JSON oder Altbestand prüfen, beschädigte lokale Werte schützen und Entwurfseingaben strenger prüfen.
+- XML-Zeichen im Word-Export bereinigen und beim Export das Kopieren der Bearbeitungshistorie vermeiden.
+- Node- und Browserprüfungen, AGENTS.md und PRUEFBERICHT.md ergänzen.
+
 ## V3.3.0 – Strukturmigration (Kandidat) auf V3.3.0 – Strukturmigration (Freigegeben am 25.11.2026)
 
 - Den V3.2-Code mechanisch nach Aufgaben in 13 JS-Quelldateien und eine separate CSS-Datei zerlegt; HTML-Vorlage, Logo, Word-Bibliothek und Lizenz getrennt abgelegt.
