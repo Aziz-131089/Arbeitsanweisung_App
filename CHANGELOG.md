@@ -1,5 +1,9 @@
 # Änderungshistorie
 
+## V3.3.2 – Lokaler Prüfstand, 11.12.2026
+
+- Nach fehlgeschlagener Übernahme aus Datei oder älterem Entwurf den bisherigen Inhalt wiederherstellen. Tests für Speicherfehler und externe Bildquellen.
+
 ## V3.3.1 – Entwicklungsstand, 11.12.2026
 
 - Lange Kennungen umbrechen und Bildgrößenwahl im Druck ausblenden.

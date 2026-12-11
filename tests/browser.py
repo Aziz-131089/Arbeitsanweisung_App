@@ -55,6 +55,19 @@ class Editor(unittest.TestCase):
         p.reload()
         expect(self.field).to_have_value("Fallback")
 
+    def test_import_quota(self):
+        p = self.p
+        self.field.fill("Vorher")
+        p.evaluate("() => { db.close(); db=null; Storage.prototype.setItem=()=>{throw Error('quota')} }")
+        p.on("dialog", lambda dialog: dialog.accept())
+        draft = {"version":3, "schritte":[{"taetigkeit":"Anderer Entwurf"}]}
+        p.set_input_files("#restoreFile", {"name":"neu.json","mimeType":"application/json",
+                                           "buffer":json.dumps(draft).encode()})
+        expect(p.locator("#speicherStatus")).to_contain_text("vorherige Entwurf")
+        expect(self.field).to_have_value("Vorher")
+        p.reload()
+        expect(self.field).to_have_value("Vorher")
+
     def test_import(self):
         p = self.p
         self.field.fill("Original")
