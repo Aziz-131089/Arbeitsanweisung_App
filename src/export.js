@@ -27,6 +27,10 @@ function showPanel(panel, scrollTop=false) {
 function setBusy(isBusy) {
   busy=isBusy;
   for (const id of ['resetBtn','saveBtn','wordBtn','printBtn','previewTab','bottomPreviewBtn','previewImageSize']) $(id).disabled=isBusy||!ready;
+  if (draftConflict) {
+    for (const id of ['resetBtn','saveBtn','restoreBtn','legacyV1Btn','legacyV2Btn']) $(id).disabled=true;
+  }
+  $('conflictBackup').disabled=isBusy||!ready;
   $('editorPanel').inert = Boolean(isBusy);
 }
 

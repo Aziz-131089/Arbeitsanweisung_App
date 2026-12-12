@@ -30,6 +30,11 @@
       </div>
     </div>
     <div id="speicherStatus" class="status-note" role="status" aria-live="polite">Entwurf wird geladen …</div>
+    <div id="draftConflict" class="status-note" data-kind="error" role="alert" hidden>
+      Ein anderer Tab hat den Entwurf geändert oder gelöscht. Hier wird nichts mehr gespeichert.
+      Eigene Änderungen als JSON sichern, dann diese Seite neu laden.
+      <button class="btn" type="button" id="conflictBackup">Diese Fassung sichern</button>
+    </div>
     <div id="initialLoading" class="loading-banner">Der lokale Entwurf wird geladen.</div>
     <div id="editorPanel" role="tabpanel" aria-labelledby="editTab" hidden>
       <details class="card kopfdaten" id="kopfDetails">

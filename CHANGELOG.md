@@ -1,5 +1,12 @@
 # Änderungshistorie
 
+## V3.3.3 – Lokaler Prüfstand, 12.12.2026
+
+- Die App erkennt Änderungen in anderen Tabs über Speicherereignisse und vergleicht den lokalen Stand vor dem Schreiben. IndexedDB prüft die gespeicherte Revision innerhalb der Schreibtransaktion. Über BroadcastChannel wird nur ein Zeitstempel mit dem Ereignistyp geteilt.
+- Ein veralteter Tab stoppt das Speichern und blockiert die Entwurfsübernahme. Eigene Eingaben bleiben sichtbar. Die eingeblendete Schaltfläche sichert sie als JSON. Danach Seite neu laden. Datenformat und Speicherschlüssel bleiben gleich.
+- Vor der Korrektur scheiterten drei neue Chromium-Prüfungen zur Konfliktanzeige. Abschließend bestanden auf Node 24.22.3 und Chromium 156 alle sechs Node-Testdateien und 13 Browserfälle einschließlich vier neuer Speichertests. Geprüft wurden zwei Tabs, JSON-Sicherung bei 320 Pixeln, ein ausgebliebenes Speicherereignis, IndexedDB und der Ausfall des Nachrichtenkanals. Offline-Installation, Build, Vergleich aller HTML-Ausgaben und git diff --check erfolgreich.
+- Gleichzeitige lokale Schreibzugriffe sind nicht atomar. Bei fehlendem Nachrichtenkanal kann ein Tab Änderungen in einem anderen Speichersystem übersehen. Der IndexedDB-Abgleich liest bei jeder Speicherung die vorherige Kopie zusätzlich. Lasttest mit sehr großen Bildern, Mobilgeräte und Office-Abnahme stehen aus. Vor der Freigabe mit einem bildreichen Testentwurf auf dem Zielgerät prüfen.
+
 ## V3.3.2 – Lokaler Prüfstand, 11.12.2026
 
 - Nach fehlgeschlagener Übernahme aus Datei oder älterem Entwurf den bisherigen Inhalt wiederherstellen. Tests für Speicherfehler und externe Bildquellen.

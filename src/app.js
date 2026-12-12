@@ -44,6 +44,8 @@ async function entwurfZuruecksetzen() {
 
 function bindUI() {
   bindVerteilerUI();
+  watchDraft();
+  $('conflictBackup').addEventListener('click',()=>{void backupDraft();});
   for (const id of META_IDS) {
     $(id).addEventListener('input',()=>{
       if (['docNr','docTitel','docArbeitsplatz'].includes(id)) aktualisiereKopfKurz();

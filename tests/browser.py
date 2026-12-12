@@ -19,12 +19,13 @@ class Editor(unittest.TestCase):
         cls.addClassCleanup(cls.browser.close)
 
     def setUp(self):
-        p = self.p = self.browser.new_page(viewport={"width": 360, "height": 780},
+        context = self.browser.new_context(viewport={"width": 360, "height": 780},
                                           is_mobile=True, has_touch=True)
-        self.addCleanup(p.close)
+        self.addCleanup(context.close)
+        p = self.p = context.new_page()
         self.errors = []
         p.on("pageerror", lambda error: self.errors.append(str(error)))
-        p.route("**/*", lambda route: route.fulfill(path="index.html")
+        context.route("**/*", lambda route: route.fulfill(path="index.html")
                 if route.request.url == "https://app.test/index.html" else route.abort())
         p.goto("https://app.test/index.html")
         expect(p.locator("#saveBtn")).to_be_enabled()
@@ -32,6 +33,71 @@ class Editor(unittest.TestCase):
 
     def tearDown(self):
         self.assertEqual(self.errors, [])
+
+    def second_editor(self):
+        second = self.p.context.new_page()
+        second.on("pageerror", lambda error: self.errors.append(str(error)))
+        second.goto(self.p.url)
+        expect(second.locator("#saveBtn")).to_be_enabled()
+        return second
+
+    def test_other_tab(self):
+        self.field.fill("Ausgangsstand")
+        other = self.second_editor()
+        self.field.fill("Neuer Stand")
+        expect(other.locator("#draftConflict")).to_be_visible(timeout=2000)
+        expect(other.locator("#saveBtn")).to_be_disabled()
+        other.set_viewport_size({"width": 320, "height": 730})
+        self.assertEqual(other.evaluate("document.documentElement.scrollWidth"), 320)
+        other.locator('[id^="taetigkeit-"]').first.fill("Abweichende Fassung")
+        other.evaluate("flushPendingDraft()")
+        with other.expect_download() as download:
+            other.click("#conflictBackup")
+        copy = json.loads(download.value.path().read_text())
+        self.assertEqual(copy["schritte"][0]["taetigkeit"], "Abweichende Fassung")
+        self.p.reload()
+        expect(self.field).to_have_value("Neuer Stand")
+
+    def test_changed_during_save(self):
+        # Write without a storage event, as happens with a suspended tab.
+        self.field.fill("Ausgangsstand")
+        self.p.evaluate("""() => {
+            const saved = readLocal(STORAGE_KEY);
+            saved.docTitel = 'Anderer Stand';
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+        }""")
+        self.field.fill("Änderung")
+        expect(self.p.locator("#draftConflict")).to_be_visible(timeout=2000)
+        self.assertEqual(self.p.evaluate("readLocal(STORAGE_KEY).docTitel"), "Anderer Stand")
+
+    def test_other_tab_indexeddb(self):
+        self.field.fill("Ausgangsstand")
+        other = self.second_editor()
+        self.p.evaluate("() => { Storage.prototype.setItem = () => { throw Error('quota') } }")
+        self.field.fill("Neuer Bildspeicher")
+        expect(self.p.locator("#speicherStatus")).to_contain_text("großer Bildspeicher")
+        expect(other.locator("#draftConflict")).to_be_visible(timeout=2000)
+        other.locator('[id^="taetigkeit-"]').first.fill("Veraltet")
+        other.evaluate("flushPendingDraft()")
+        self.p.reload()
+        expect(self.field).to_have_value("Neuer Bildspeicher")
+
+    def test_indexeddb_transaction_without_broadcast(self):
+        # Without inter-tab messaging, serialised IndexedDB transactions
+        # must still compare the committed revision before writing.
+        self.p.context.add_init_script("""
+            window.BroadcastChannel = undefined;
+            Storage.prototype.setItem = () => { throw Error('quota') };
+        """)
+        self.p.reload()
+        expect(self.p.locator("#saveBtn")).to_be_enabled()
+        other = self.second_editor()
+        self.field.fill("Neue Datenbankfassung")
+        expect(self.p.locator("#speicherStatus")).to_contain_text("großer Bildspeicher")
+        other.locator('[id^="taetigkeit-"]').first.fill("Veraltete Datenbankfassung")
+        expect(other.locator("#draftConflict")).to_be_visible(timeout=2000)
+        self.p.reload()
+        expect(self.field).to_have_value("Neue Datenbankfassung")
 
     def test_mobile(self):
         p = self.p
