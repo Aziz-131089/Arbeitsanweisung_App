@@ -23796,6 +23796,7 @@ let expectedLocal = null;
 let expectedDbTime = null;
 let draftConflict = false;
 let draftChannel = null;
+let sharedDraft = false;
 
 function stopConflictingSave() {
   if (draftConflict) return;
@@ -23819,7 +23820,12 @@ function watchDraft() {
     draftChannel.onmessage = event => {
       if (event.data?.type === 'committed' && event.data.time !== expectedDbTime)
         stopConflictingSave();
+      if (event.data?.type === 'hello' || event.data?.type === 'present') {
+        sharedDraft = true;
+        if (event.data.type === 'hello') draftChannel.postMessage({type:'present'});
+      }
     };
+    draftChannel.postMessage({type:'hello'});
   } catch (_) { /* BroadcastChannel is optional. */ }
 }
 
@@ -24015,27 +24021,48 @@ function speichernLokal(manual = false) {
     }
     return success;
   };
-  // Start the synchronous write now, including on focus loss or exit.
+  // For large drafts already in IndexedDB avoid serializing all JPEGs and
+  // retrying a failed Web Storage write on every short burst of typing.
+  // Once enough images are removed the normal primary store is tried again.
+  const largePhotos = db && storageMode==='indexedDB' &&
+    snapshot.schritte.reduce((sum,step)=>sum+(step.bildDataUrl?.length||0),0) >= 5*1024*1024;
+
+  // Single-tab writes remain synchronous, especially on mobile page exit.
+  // Participating tabs use the same lock for both storage backends.
+  if (sharedDraft && navigator.locks?.request) {
+    savingSeq=seq;
+    return navigator.locks.request(STORAGE_KEY, async () => {
+      if (draftConflict || seq !== saveSeq) return finish(false,'none');
+      if (db && !largePhotos && ((await dbRead())?.updatedAt ?? null) !== expectedDbTime) {
+        stopConflictingSave();
+        return finish(false,'none');
+      }
+      return writeSnapshot(snapshot,seq,finish,largePhotos);
+    }).catch(()=>finish(false,'none'));
+  }
+  return writeSnapshot(snapshot,seq,finish,largePhotos);
+}
+
+function writeSnapshot(snapshot,seq,finish,largePhotos) {
   if(!storageProtected&&localWritable){
     try {
-      const serialized=JSON.stringify(snapshot);
-      lastSnapshotSize=serialized.length;
       if (localStorage.getItem(STORAGE_KEY) !== expectedLocal) {
         stopConflictingSave();
-        return Promise.resolve(false);
+        return Promise.resolve(finish(false,'none'));
       }
-      localStorage.setItem(STORAGE_KEY,serialized);
-      expectedLocal=serialized;
-      savingSeq=0;
-      return Promise.resolve(finish(true,'localStorage'));
+      if (!largePhotos) {
+        const serialized=JSON.stringify(snapshot);
+        lastSnapshotSize=serialized.length;
+        localStorage.setItem(STORAGE_KEY,serialized);
+        expectedLocal=serialized;
+        savingSeq=0;
+        return Promise.resolve(finish(true,'localStorage'));
+      }
     } catch (_) {
       // Retain the previous snapshot and try IndexedDB. Never purge old keys.
     }
   }
   if(storageProtected||!db)return Promise.resolve(finish(false,'none'));
-  // IndexedDB itself serializes overlapping readwrite transactions. Create
-  // the transaction immediately, not in a later promise queue: a closing
-  // mobile browser might suspend the JS context before that queue runs.
   savingSeq=seq;
   return dbWrite(snapshot).then(()=>finish(true,'indexedDB'),()=>finish(false,'none'));
 }

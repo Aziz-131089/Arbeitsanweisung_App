@@ -99,6 +99,81 @@ class Editor(unittest.TestCase):
         self.p.reload()
         expect(self.field).to_have_value("Neue Datenbankfassung")
 
+    def test_large_draft(self):
+        p = self.p
+        result = p.evaluate("""async () => {
+            const canvas = document.createElement('canvas');
+            canvas.width = 800; canvas.height = 600;
+            const ctx = canvas.getContext('2d');
+            const pixels = ctx.createImageData(800,600);
+            let seed = 975;
+            for (let i=0;i<pixels.data.length;i++) {
+              seed = (Math.imul(seed,1664525)+1013904223)>>>0;
+              pixels.data[i] = (i%4===3) ? 255 : seed>>>24;
+            }
+            ctx.putImageData(pixels,0,0);
+            const draft = defaultStand(true);
+            draft.schritte = Array.from({length:20},(_,i)=>{
+              ctx.fillText(String(i),20,20);
+              return {...emptyStep(),taetigkeit:'Bild '+i,
+                      bildDataUrl:canvas.toDataURL('image/jpeg',.82),
+                      formen:[{typ:'nummer',cx:80,cy:100,r:18,nummer:i+1}]};
+            });
+            let tries=0;
+            const write = Storage.prototype.setItem;
+            Storage.prototype.setItem = function(...args) {
+              tries++;
+              return write.apply(this,args);
+            };
+            await adoptDraft(draft,'Import');
+            const field = document.querySelector('[id^="taetigkeit-"]');
+            const start = performance.now();
+            for(let i=1;i<=200;i++){
+              field.value='Fassung '+i;
+              field.dispatchEvent(new Event('input'));
+              if(i%50===0)flushPendingDraft();
+            }
+            return {size:JSON.stringify(draft).length,tries,ms:performance.now()-start};
+        }""")
+        print('Bildlast',result,flush=True)
+        self.assertGreater(result["size"], 5*1024*1024)
+        p.wait_for_function("!dirty && !savingSeq && storageMode==='indexedDB'")
+        p.reload()
+        expect(self.field).to_have_value("Fassung 200")
+        p.wait_for_function("Object.values(bildStatus).filter(st=>st.bild).length===20")
+        self.assertEqual(p.evaluate("collectStand().schritte[19].formen[0].nummer"),20)
+        self.assertLessEqual(result["tries"],1)
+        p.once("dialog", lambda dialog: dialog.accept())
+        p.click("#resetBtn")
+        expect(self.field).to_have_value("")
+        self.assertEqual(p.evaluate("storageMode"),"localStorage")
+        p.reload()
+        expect(self.field).to_have_value("")
+
+    def test_serialized_simultaneous_writes(self):
+        p = self.p
+        self.field.fill("Ausgangsstand")
+        other = self.second_editor()
+        for tab in (p, other):
+            tab.wait_for_function("sharedDraft", timeout=2500)
+        # Hold a real browser lock until both writers have queued their edits.
+        p.evaluate("""() => new Promise(ready => {
+          navigator.locks.request(STORAGE_KEY,()=>new Promise(release=>{
+            window.releaseDraftLock=release;
+            ready();
+          }));
+        })""")
+        self.field.fill("Erster Tab")
+        p.wait_for_function("async () => (await navigator.locks.query()).pending.length===1")
+        other.locator('[id^="taetigkeit-"]').first.fill("Zweiter Tab")
+        p.wait_for_function("async () => (await navigator.locks.query()).pending.length===2")
+        self.assertEqual(p.evaluate("readLocal(STORAGE_KEY).schritte[0].taetigkeit"),"Ausgangsstand")
+        p.evaluate("releaseDraftLock()")
+        expect(other.locator("#draftConflict")).to_be_visible(timeout=2500)
+        expect(other.locator('[id^="taetigkeit-"]').first).to_have_value("Zweiter Tab")
+        p.wait_for_function("!dirty && !savingSeq")
+        self.assertEqual(p.evaluate("readLocal(STORAGE_KEY).schritte[0].taetigkeit"),"Erster Tab")
+
     def test_mobile(self):
         p = self.p
         p.click("#kopfSummary")

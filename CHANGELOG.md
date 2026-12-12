@@ -1,5 +1,13 @@
 # Änderungshistorie
 
+## V3.3.4 – Lasttest und parallele Speicherung, 12.12.2026
+
+- Nach einem Wechsel zu IndexedDB werden bei mindestens 5 MiB Bildzeichen pro Entwurf weitere JSON-Serialisierungen für den kleinen Webspeicher vermieden. Bei kleineren Entwürfen wird der primäre Speicher wieder genutzt.
+- Über BroadcastChannel erkannte parallele Tabs nutzen bei Verfügbarkeit Web Locks für beide Speicherwege. Ein zweiter Test stellt zwei Schreibvorgänge absichtlich in dieselbe Warteschlange. Der erste Stand bleibt gespeichert, der zweite im Tab sicherbar.
+- Der Lasttest mit 20 synthetischen JPEGs à 800 × 600, 8.547.761 JSON-Zeichen, 200 Eingaben und vier Speicherauslösungen zusätzlich zur ersten Sicherung scheiterte zunächst an fünf Versuchen im zu kleinen Webspeicher. Nach der Änderung ein Versuch. Beim Neuladen waren die letzte Eingabe, alle 20 Bilder und die geprüfte Markierung vorhanden. Auch die Rückkehr zum Webspeicher bei einer neuen AA bestand.
+- Sechs Node-Testdateien und 15 Chromium-Tests erfolgreich, einschließlich des älteren Konfliktschutzes. Offline-Installation, Build, Vergleich aller HTML-Ausgaben und git diff --check bestanden. Keine Änderung des Speicherformats.
+- Grenzen bleiben vor Erkennung des zweiten Tabs, bei fehlenden Browser-APIs und beim erzwungenen Schließen während noch ausstehender Schreibvorgänge. Der Lasttest ersetzt keinen Abnahmelauf auf einem physischen Mobilgerät. Microsoft Word und native Druckdialoge bleiben offen.
+
 ## V3.3.3 – Lokaler Prüfstand, 12.12.2026
 
 - Die App erkennt Änderungen in anderen Tabs über Speicherereignisse und vergleicht den lokalen Stand vor dem Schreiben. IndexedDB prüft die gespeicherte Revision innerhalb der Schreibtransaktion. Über BroadcastChannel wird nur ein Zeitstempel mit dem Ereignistyp geteilt.
