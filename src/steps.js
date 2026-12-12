@@ -112,7 +112,10 @@ function setActiveStep(nr, scroll=false){
   if(!card)return;
   if(recognition&&activeStepId!==nr){try{recognition.stop();}catch(_){}}
   activeStepId=nr;activeStepOpen=true;syncActiveSteps();
-  if(scroll)card.scrollIntoView({block:'start',behavior:'instant'});
+  if(scroll){
+    card.querySelector('.step-toggle').focus({preventScroll:true});
+    card.scrollIntoView({block:'start',behavior:'instant'});
+  }
 }
 function updateStepNavigation(){
   const cards=stepCards(), idx=cards.findIndex(c=>Number(c.dataset.stepId)===activeStepId);

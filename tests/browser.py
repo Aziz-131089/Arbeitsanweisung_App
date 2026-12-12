@@ -1,4 +1,5 @@
 """Run from repository root with python tests/browser.py."""
+import base64
 import json
 import subprocess
 import tempfile
@@ -173,6 +174,107 @@ class Editor(unittest.TestCase):
         expect(other.locator('[id^="taetigkeit-"]').first).to_have_value("Zweiter Tab")
         p.wait_for_function("!dirty && !savingSeq")
         self.assertEqual(p.evaluate("readLocal(STORAGE_KEY).schritte[0].taetigkeit"),"Erster Tab")
+
+    def upload_jpeg(self, width, height):
+        p = self.p
+        encoded = p.evaluate("""([width,height]) => {
+            const c = document.createElement('canvas');
+            c.width = width; c.height = height;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#ececec'; ctx.fillRect(0,0,width,height);
+            ctx.fillStyle = '#246'; ctx.fillRect(width/3,height/3,width/3,height/3);
+            return c.toDataURL('image/jpeg',.9).split(',')[1];
+        }""", [width, height])
+        card = p.locator('.step-open')
+        card.locator('[id^="datei-"]').set_input_files({
+            'name': 'test.jpg', 'mimeType': 'image/jpeg', 'buffer': base64.b64decode(encoded)})
+        expect(card.locator('.edit-photo')).to_be_enabled()
+        card.locator('.step-image-preview').press('Enter')
+        expect(card.locator('.edit-photo')).to_have_attribute('aria-expanded', 'true')
+
+    def touch_drag(self, dx, dy, cancel=False):
+        p = self.p
+        canvas = p.locator('canvas:visible')
+        canvas.evaluate("el=>el.scrollIntoView({block:'center'})")
+        box = canvas.bounding_box()
+        x, y = box['x']+box['width']/2, box['y']+box['height']/2
+        session = p.context.new_cdp_session(p)
+        try:
+            def touch(event, points):
+                session.send('Input.dispatchTouchEvent', {'type':event, 'touchPoints':points})
+            touch('touchStart',[{'x':x,'y':y}])
+            # Simulate dragging and holding before lift-off. An instantaneous
+            # swipe in Chromium can suppress the click from the following tap.
+            for i in range(1,5):
+                p.wait_for_timeout(70)
+                touch('touchMove',[{'x':x+dx*i/4,'y':y+dy*i/4}])
+            p.wait_for_timeout(160)
+            if cancel:
+                # A pending save can finish during a touch gesture.
+                p.evaluate("speichernLokal(true)")
+            touch('touchCancel' if cancel else 'touchEnd',[])
+        finally:
+            session.detach()
+
+    def test_number_drag(self):
+        p = self.p
+        self.upload_jpeg(600,800)
+        p.locator('.tool-number').tap()
+        p.locator('canvas').tap()
+        before = p.evaluate("collectStand().schritte[0].formen[0]")
+        self.touch_drag(36,12)
+        after = p.evaluate("collectStand().schritte[0].formen[0]")
+        self.assertGreater(after['cx'],before['cx']+30)
+        self.assertEqual(after['r'],before['r'])
+        p.locator('.undo-mark').tap()
+        self.assertEqual(p.evaluate("collectStand().schritte[0].formen[0]"),before)
+
+    def test_interrupted_touch(self):
+        p = self.p
+        self.upload_jpeg(800,600)
+        self.touch_drag(50,20,cancel=True)
+        self.assertEqual(p.evaluate("collectStand().schritte[0].formen"),[])
+        p.reload()
+        expect(p.locator('.edit-photo')).to_be_enabled()
+        self.assertEqual(p.evaluate("collectStand().schritte[0].formen"),[])
+
+    def test_mobile_step_cycle(self):
+        p = self.p
+        self.field.fill("Hochformat")
+        self.upload_jpeg(600,800)
+        p.locator('.tool-number').tap()
+        p.locator('canvas').tap()
+        zoom=p.locator('input[type="range"]:visible')
+        zoom.press('PageUp')
+        self.assertGreater(float(zoom.input_value()),1)
+        p.locator('.tool-pan').tap()
+        self.touch_drag(20,12)
+        original = p.evaluate("collectStand().schritte[0]")
+        self.assertGreater(original['view']['x'],0)
+        p.set_viewport_size({'width':780,'height':360})
+        self.assertEqual(p.evaluate("document.documentElement.scrollWidth"),780)
+        p.locator('#stepNextBtn').press('Enter')
+        expect(p.locator('.step-open .step-toggle')).to_be_focused(timeout=1200)
+        p.locator('.step-open [id^="taetigkeit-"]').fill("Querformat")
+        self.upload_jpeg(800,600)
+        p.locator('.step-open .tool-arrow').press('Space')
+        self.touch_drag(38,10)
+        p.set_viewport_size({'width':360,'height':780})
+        p.locator('.step-open .move-up').tap()
+        expect(p.locator('.step-open .move-up')).to_be_disabled()
+        saved = p.evaluate('saveSeq')
+        p.locator('#saveBtn').tap()
+        p.wait_for_function('previous => saveSeq > previous', arg=saved, timeout=2500)
+        expect(p.locator('#speicherStatus')).to_have_attribute('data-kind','ok')
+        p.reload()
+        p.wait_for_function('Object.values(bildStatus).filter(st=>st.bild).length===2')
+        steps=p.evaluate("collectStand().schritte")
+        self.assertEqual(steps[0]['taetigkeit'],'Querformat')
+        self.assertEqual(steps[0]['formen'][0]['typ'],'pfeil')
+        self.assertGreater(steps[0]['canvasSize']['w'],steps[0]['canvasSize']['h'])
+        self.assertEqual(steps[1]['view'],original['view'])
+        self.assertEqual(steps[1]['formen'],original['formen'])
+        self.assertEqual(steps[1]['bildDataUrl'],original['bildDataUrl'])
 
     def test_mobile(self):
         p = self.p

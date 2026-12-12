@@ -23782,8 +23782,11 @@ function collectStand() {
 
 function stepDataFromUI(id) {
   const st=bildStatus[id];
+  // A save may run during a drag. A pointer cancellation must never
+  // restore an unfinished annotation or pan on the next page load.
+  const committed = st.aktion?.before || st;
   return {kurztitel:$('kurztitel-'+id).value,taetigkeit:$('taetigkeit-'+id).value,werkzeuge:$('werkzeuge-'+id).value,sicherheit:$('sicherheit-'+id).value,
-    bildDataUrl:st.bildDataUrl,formen:clone(st.formen),view:clone(st.view),canvasSize:clone(st.canvasSize),werkzeug:st.werkzeug,
+    bildDataUrl:st.bildDataUrl,formen:clone(committed.formen),view:clone(committed.view),canvasSize:clone(st.canvasSize),werkzeug:st.werkzeug,
     verlauf:clone(st.verlauf),legacyStretch:Boolean(st.legacyStretch)};
 }
 
@@ -24239,7 +24242,10 @@ function setActiveStep(nr, scroll=false){
   if(!card)return;
   if(recognition&&activeStepId!==nr){try{recognition.stop();}catch(_){}}
   activeStepId=nr;activeStepOpen=true;syncActiveSteps();
-  if(scroll)card.scrollIntoView({block:'start',behavior:'instant'});
+  if(scroll){
+    card.querySelector('.step-toggle').focus({preventScroll:true});
+    card.scrollIntoView({block:'start',behavior:'instant'});
+  }
 }
 function updateStepNavigation(){
   const cards=stepCards(), idx=cards.findIndex(c=>Number(c.dataset.stepId)===activeStepId);
@@ -24538,7 +24544,11 @@ function canvasInitialisieren(nr, values) {
     } else {
       const current = st.formen[st.ausgewaehltIndex];
       const grip = current && griffPosition(current);
-      if (grip && Math.hypot(p.x-grip.x, p.y-grip.y) <= 19) {
+      // A new numbered marker has radius 16, smaller than the 19-unit
+      // handle target. Prefer moving it when the centre is closer.
+      const gripDistance = grip ? Math.hypot(p.x-grip.x, p.y-grip.y) : Infinity;
+      if (gripDistance <= 19 && (current.typ === 'pfeil' ||
+          gripDistance <= Math.hypot(p.x-current.cx, p.y-current.cy))) {
         a.type = 'groesse';
       } else {
         const hit = st.formen.findLastIndex

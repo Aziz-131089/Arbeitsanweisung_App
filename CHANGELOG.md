@@ -1,5 +1,13 @@
 # Änderungshistorie
 
+## V3.3.5 – Mobile Bildbearbeitung und Schrittwechsel, 12.12.2026
+
+- Drei neue Chromium-Tests scheiterten zunächst. Beim Ziehen in der Mitte einer Nummer veränderte sich deren Radius, eine während des Speicherns abgebrochene Markierung erschien nach dem Neuladen wieder und der Tastaturfokus blieb beim Schrittwechsel auf der Navigation.
+- Bei Nummern und Kreisen entscheidet im überlappenden Trefferbereich der Abstand zur Mitte bzw. zum Griff. Entwürfe übernehmen während eines Ziehvorgangs den letzten abgeschlossenen Bildstand. Beim Wechsel über die Navigation erhält die Überschrift des geöffneten Arbeitsschritts den Fokus. Layout und Datenformat sind unverändert.
+- Der Test erstellt zwei Schritte mit synthetischen JPEGs (600 × 800 und 800 × 600), setzt Nummer und Pfeil, zoomt, verschiebt den Ausschnitt, wechselt zwischen 360 × 780 und 780 × 360 Pixeln, sortiert die Schritte und prüft das Ergebnis nach manuellem Speichern und Neuladen. Weitere Tests decken Rückgängig und Touch-Abbruch ab.
+- Bei einem simulierten Wisch in einem einzigen Bewegungsschritt erhielt die nächste Schaltfläche in Chromium Berührungsereignisse ohne Klick. Mit vier Bewegungsschritten und kurzem Halten vor dem Loslassen funktionieren Rückgängig und Umsortieren per Touch. Sehr schnelle Gesten bleiben auf echten Zielgeräten zu prüfen.
+- Sechs Node-Testdateien und 18 Chromium-Tests bestanden, einschließlich DOCX, Druck-PDF und Speicherlast. Offline-Installation, Build, Vergleich aller HTML-Ausgaben und git diff --check bestanden. Vor Produktivfreigabe bleiben reale Geräte mit Kamera und Drehung, der native Druckdialog sowie Microsoft Word zu prüfen.
+
 ## V3.3.4 – Lasttest und parallele Speicherung, 12.12.2026
 
 - Nach einem Wechsel zu IndexedDB werden bei mindestens 5 MiB Bildzeichen pro Entwurf weitere JSON-Serialisierungen für den kleinen Webspeicher vermieden. Bei kleineren Entwürfen wird der primäre Speicher wieder genutzt.

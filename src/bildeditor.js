@@ -223,7 +223,11 @@ function canvasInitialisieren(nr, values) {
     } else {
       const current = st.formen[st.ausgewaehltIndex];
       const grip = current && griffPosition(current);
-      if (grip && Math.hypot(p.x-grip.x, p.y-grip.y) <= 19) {
+      // A new numbered marker has radius 16, smaller than the 19-unit
+      // handle target. Prefer moving it when the centre is closer.
+      const gripDistance = grip ? Math.hypot(p.x-grip.x, p.y-grip.y) : Infinity;
+      if (gripDistance <= 19 && (current.typ === 'pfeil' ||
+          gripDistance <= Math.hypot(p.x-current.cx, p.y-current.cy))) {
         a.type = 'groesse';
       } else {
         const hit = st.formen.findLastIndex
