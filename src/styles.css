@@ -47,6 +47,11 @@
     .tab { border: 0; color: var(--muted); background: transparent; }
     .tab[aria-selected="true"] { background: white; color: var(--text); box-shadow: 0 1px 3px #0f172a18; }
     .status-note { min-height: 23px; margin: 2px 2px 13px; font-size: 13px; color: var(--muted); }
+    #draftConflict { background:white; padding:8px; border:1px solid currentColor; border-radius:var(--radius); }
+    #conflictBackup { display:block; margin-top:6px; max-width:100%; }
+    @media screen and (min-height:640px) {
+      #draftConflict { position:sticky; top:0; z-index:20; }
+    }
     .status-note[data-kind="error"] { color: var(--danger); font-weight: 700; }
     .status-note[data-kind="ok"] { color: #166534; }
     .status-note[data-kind="warning"] { color: #92400e; }

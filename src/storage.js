@@ -1,6 +1,45 @@
 // Separate V3 draft. localStorage is the primary store. IndexedDB holds the
 // complete snapshot if the browser's smaller Web Storage quota is exhausted.
 // V1 and V2 records are accessed read-only and never cleared or overwritten.
+// Keep the exact local value so a stale tab can also detect changes when
+// the browser has delayed its storage events. No extra storage keys.
+let expectedLocal = null;
+let expectedDbTime = null;
+let draftConflict = false;
+let draftChannel = null;
+let sharedDraft = false;
+
+function stopConflictingSave() {
+  if (draftConflict) return;
+  draftConflict = true;
+  clearTimeout(saveTimer);
+  saveTimer = null;
+  $('draftConflict').hidden = false;
+  setBusy(busy);
+  setStatus('Der gespeicherte Entwurf hat sich geändert. Automatisches Speichern pausiert.', 'warning');
+}
+
+function watchDraft() {
+  window.addEventListener('storage', event => {
+    if (event.key !== STORAGE_KEY && event.key !== null) return;
+    if (localWritable && event.storageArea === localStorage &&
+        localStorage.getItem(STORAGE_KEY) !== expectedLocal) stopConflictingSave();
+  });
+  // IndexedDB commits do not trigger storage events. Broadcast no content.
+  try {
+    draftChannel = new BroadcastChannel(DB_NAME);
+    draftChannel.onmessage = event => {
+      if (event.data?.type === 'committed' && event.data.time !== expectedDbTime)
+        stopConflictingSave();
+      if (event.data?.type === 'hello' || event.data?.type === 'present') {
+        sharedDraft = true;
+        if (event.data.type === 'hello') draftChannel.postMessage({type:'present'});
+      }
+    };
+    draftChannel.postMessage({type:'hello'});
+  } catch (_) { /* BroadcastChannel is optional. */ }
+}
+
 function openDraftDB(name=DB_NAME, create=true) {
   return new Promise((resolve, reject) => {
     if (!window.indexedDB) { reject(new Error('IndexedDB nicht verfügbar')); return; }
@@ -53,14 +92,33 @@ function dbWrite(stand) {
     // normal transaction mode.
     try { tx = db.transaction('entwuerfe', 'readwrite', {durability:'strict'}); }
     catch (_) { tx = db.transaction('entwuerfe', 'readwrite'); }
-    tx.objectStore('entwuerfe').put(stand, 'current');
-    tx.oncomplete = () => resolve();
+    const store = tx.objectStore('entwuerfe');
+    // Keep comparison and write in the same serialized transaction. This
+    // also guards two tabs entering the quota fallback at the same time.
+    const current = store.get('current');
+    current.onsuccess = () => {
+      if (draftConflict || (current.result?.updatedAt ?? null) !== expectedDbTime) {
+        stopConflictingSave();
+        tx.abort();
+        return;
+      }
+      store.put(stand, 'current');
+    };
+    tx.oncomplete = () => {
+      expectedDbTime = stand.updatedAt;
+      try { draftChannel?.postMessage({type:'committed', time:expectedDbTime}); }
+      catch (_) { /* The write is durable even if the channel has closed. */ }
+      resolve();
+    };
     tx.onabort = tx.onerror = () => reject(tx.error || new Error('Entwurf konnte nicht gespeichert werden'));
   });
 }
 
 function readLocal(key) {
-  const raw = localStorage.getItem(key);
+  return parseLocal(localStorage.getItem(key));
+}
+
+function parseLocal(raw) {
   if (raw === null) return null;
   const draft = JSON.parse(raw);
   if (!draft || typeof draft !== 'object') throw new Error('Ungültiger lokaler Entwurf.');
@@ -102,7 +160,10 @@ function updatePreviousDraftControls(){
 async function loadInitialStand() {
   let savedIDB=null, savedLocal=null, readFailed=false;
   let localReadable=true;
-  try { savedLocal=readLocal(STORAGE_KEY); }
+  try {
+    expectedLocal = localStorage.getItem(STORAGE_KEY);
+    savedLocal = parseLocal(expectedLocal);
+  }
   catch(e){
     readFailed=true;
     // A JSON-corrupt current snapshot must not be silently replaced.
@@ -111,6 +172,7 @@ async function loadInitialStand() {
   try {
     db = await openDraftDB();
     savedIDB = await dbRead();
+    expectedDbTime = savedIDB?.updatedAt ?? null;
   } catch (e) {
     if (db) db.close();
     db = null;
@@ -135,6 +197,7 @@ function scheduleSave(immediate = false) {
   dirty = true;
   previewCurrent = false;
   document.body.removeAttribute('data-print-ready');
+  if (draftConflict) return;
   if (!busy) setStatus('Änderungen werden gespeichert …');
   // A small draft is saved synchronously at each input. For large pictures,
   // save on a short timer to keep typing responsive, and flush on exit.
@@ -149,10 +212,12 @@ function speichernLokal(manual = false) {
   clearTimeout(saveTimer);
   saveTimer = null;
   if (!ready || applyingData) return Promise.resolve(false);
-  const snapshot = collectStand(), seq = ++saveSeq;
   dirty=true;
+  if (draftConflict) return Promise.resolve(false);
+  const snapshot = collectStand(), seq = ++saveSeq;
   const finish=(success,mode)=>{
     if (savingSeq === seq) savingSeq = 0;
+    if (draftConflict) return false;
     if (seq === saveSeq && saveTimer === null) {
       dirty = !success;
       if (success) {
@@ -167,22 +232,48 @@ function speichernLokal(manual = false) {
     }
     return success;
   };
-  // Start the synchronous write now, including on focus loss or exit.
+  // For large drafts already in IndexedDB avoid serializing all JPEGs and
+  // retrying a failed Web Storage write on every short burst of typing.
+  // Once enough images are removed the normal primary store is tried again.
+  const largePhotos = db && storageMode==='indexedDB' &&
+    snapshot.schritte.reduce((sum,step)=>sum+(step.bildDataUrl?.length||0),0) >= 5*1024*1024;
+
+  // Single-tab writes remain synchronous, especially on mobile page exit.
+  // Participating tabs use the same lock for both storage backends.
+  if (sharedDraft && navigator.locks?.request) {
+    savingSeq=seq;
+    return navigator.locks.request(STORAGE_KEY, async () => {
+      if (draftConflict || seq !== saveSeq) return finish(false,'none');
+      if (db && !largePhotos && ((await dbRead())?.updatedAt ?? null) !== expectedDbTime) {
+        stopConflictingSave();
+        return finish(false,'none');
+      }
+      return writeSnapshot(snapshot,seq,finish,largePhotos);
+    }).catch(()=>finish(false,'none'));
+  }
+  return writeSnapshot(snapshot,seq,finish,largePhotos);
+}
+
+function writeSnapshot(snapshot,seq,finish,largePhotos) {
   if(!storageProtected&&localWritable){
     try {
-      const serialized=JSON.stringify(snapshot);
-      lastSnapshotSize=serialized.length;
-      localStorage.setItem(STORAGE_KEY,serialized);
-      savingSeq=0;
-      return Promise.resolve(finish(true,'localStorage'));
+      if (localStorage.getItem(STORAGE_KEY) !== expectedLocal) {
+        stopConflictingSave();
+        return Promise.resolve(finish(false,'none'));
+      }
+      if (!largePhotos) {
+        const serialized=JSON.stringify(snapshot);
+        lastSnapshotSize=serialized.length;
+        localStorage.setItem(STORAGE_KEY,serialized);
+        expectedLocal=serialized;
+        savingSeq=0;
+        return Promise.resolve(finish(true,'localStorage'));
+      }
     } catch (_) {
       // Retain the previous snapshot and try IndexedDB. Never purge old keys.
     }
   }
   if(storageProtected||!db)return Promise.resolve(finish(false,'none'));
-  // IndexedDB itself serializes overlapping readwrite transactions. Create
-  // the transaction immediately, not in a later promise queue: a closing
-  // mobile browser might suspend the JS context before that queue runs.
   savingSeq=seq;
   return dbWrite(snapshot).then(()=>finish(true,'indexedDB'),()=>finish(false,'none'));
 }

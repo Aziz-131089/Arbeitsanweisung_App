@@ -1,5 +1,32 @@
 # Änderungshistorie
 
+## V3.3.5 – Mobile Bildbearbeitung und Schrittwechsel, 12.12.2026
+
+- Drei neue Chromium-Tests scheiterten zunächst. Beim Ziehen in der Mitte einer Nummer veränderte sich deren Radius, eine während des Speicherns abgebrochene Markierung erschien nach dem Neuladen wieder und der Tastaturfokus blieb beim Schrittwechsel auf der Navigation.
+- Bei Nummern und Kreisen entscheidet im überlappenden Trefferbereich der Abstand zur Mitte bzw. zum Griff. Entwürfe übernehmen während eines Ziehvorgangs den letzten abgeschlossenen Bildstand. Beim Wechsel über die Navigation erhält die Überschrift des geöffneten Arbeitsschritts den Fokus. Layout und Datenformat sind unverändert.
+- Der Test erstellt zwei Schritte mit synthetischen JPEGs (600 × 800 und 800 × 600), setzt Nummer und Pfeil, zoomt, verschiebt den Ausschnitt, wechselt zwischen 360 × 780 und 780 × 360 Pixeln, sortiert die Schritte und prüft das Ergebnis nach manuellem Speichern und Neuladen. Weitere Tests decken Rückgängig und Touch-Abbruch ab.
+- Bei einem simulierten Wisch in einem einzigen Bewegungsschritt erhielt die nächste Schaltfläche in Chromium Berührungsereignisse ohne Klick. Mit vier Bewegungsschritten und kurzem Halten vor dem Loslassen funktionieren Rückgängig und Umsortieren per Touch. Sehr schnelle Gesten bleiben auf echten Zielgeräten zu prüfen.
+- Sechs Node-Testdateien und 18 Chromium-Tests bestanden, einschließlich DOCX, Druck-PDF und Speicherlast. Offline-Installation, Build, Vergleich aller HTML-Ausgaben und git diff --check bestanden. Vor Produktivfreigabe bleiben reale Geräte mit Kamera und Drehung, der native Druckdialog sowie Microsoft Word zu prüfen.
+
+## V3.3.4 – Lasttest und parallele Speicherung, 12.12.2026
+
+- Nach einem Wechsel zu IndexedDB werden bei mindestens 5 MiB Bildzeichen pro Entwurf weitere JSON-Serialisierungen für den kleinen Webspeicher vermieden. Bei kleineren Entwürfen wird der primäre Speicher wieder genutzt.
+- Über BroadcastChannel erkannte parallele Tabs nutzen bei Verfügbarkeit Web Locks für beide Speicherwege. Ein zweiter Test stellt zwei Schreibvorgänge absichtlich in dieselbe Warteschlange. Der erste Stand bleibt gespeichert, der zweite im Tab sicherbar.
+- Der Lasttest mit 20 synthetischen JPEGs à 800 × 600, 8.547.761 JSON-Zeichen, 200 Eingaben und vier Speicherauslösungen zusätzlich zur ersten Sicherung scheiterte zunächst an fünf Versuchen im zu kleinen Webspeicher. Nach der Änderung ein Versuch. Beim Neuladen waren die letzte Eingabe, alle 20 Bilder und die geprüfte Markierung vorhanden. Auch die Rückkehr zum Webspeicher bei einer neuen AA bestand.
+- Sechs Node-Testdateien und 15 Chromium-Tests erfolgreich, einschließlich des älteren Konfliktschutzes. Offline-Installation, Build, Vergleich aller HTML-Ausgaben und git diff --check bestanden. Keine Änderung des Speicherformats.
+- Grenzen bleiben vor Erkennung des zweiten Tabs, bei fehlenden Browser-APIs und beim erzwungenen Schließen während noch ausstehender Schreibvorgänge. Der Lasttest ersetzt keinen Abnahmelauf auf einem physischen Mobilgerät. Microsoft Word und native Druckdialoge bleiben offen.
+
+## V3.3.3 – Lokaler Prüfstand, 12.12.2026
+
+- Die App erkennt Änderungen in anderen Tabs über Speicherereignisse und vergleicht den lokalen Stand vor dem Schreiben. IndexedDB prüft die gespeicherte Revision innerhalb der Schreibtransaktion. Über BroadcastChannel wird nur ein Zeitstempel mit dem Ereignistyp geteilt.
+- Ein veralteter Tab stoppt das Speichern und blockiert die Entwurfsübernahme. Eigene Eingaben bleiben sichtbar. Die eingeblendete Schaltfläche sichert sie als JSON. Danach Seite neu laden. Datenformat und Speicherschlüssel bleiben gleich.
+- Vor der Korrektur scheiterten drei neue Chromium-Prüfungen zur Konfliktanzeige. Abschließend bestanden auf Node 24.22.3 und Chromium 156 alle sechs Node-Testdateien und 13 Browserfälle einschließlich vier neuer Speichertests. Geprüft wurden zwei Tabs, JSON-Sicherung bei 320 Pixeln, ein ausgebliebenes Speicherereignis, IndexedDB und der Ausfall des Nachrichtenkanals. Offline-Installation, Build, Vergleich aller HTML-Ausgaben und git diff --check erfolgreich.
+- Gleichzeitige lokale Schreibzugriffe sind nicht atomar. Bei fehlendem Nachrichtenkanal kann ein Tab Änderungen in einem anderen Speichersystem übersehen. Der IndexedDB-Abgleich liest bei jeder Speicherung die vorherige Kopie zusätzlich. Lasttest mit sehr großen Bildern, Mobilgeräte und Office-Abnahme stehen aus. Vor der Freigabe mit einem bildreichen Testentwurf auf dem Zielgerät prüfen.
+
+## V3.3.2 – Lokaler Prüfstand, 11.12.2026
+
+- Nach fehlgeschlagener Übernahme aus Datei oder älterem Entwurf den bisherigen Inhalt wiederherstellen. Tests für Speicherfehler und externe Bildquellen.
+
 ## V3.3.1 – Entwicklungsstand, 11.12.2026
 
 - Lange Kennungen umbrechen und Bildgrößenwahl im Druck ausblenden.

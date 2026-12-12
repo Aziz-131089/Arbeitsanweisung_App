@@ -27,6 +27,10 @@ function showPanel(panel, scrollTop=false) {
 function setBusy(isBusy) {
   busy=isBusy;
   for (const id of ['resetBtn','saveBtn','wordBtn','printBtn','previewTab','bottomPreviewBtn','previewImageSize']) $(id).disabled=isBusy||!ready;
+  if (draftConflict) {
+    for (const id of ['resetBtn','saveBtn','restoreBtn','legacyV1Btn','legacyV2Btn']) $(id).disabled=true;
+  }
+  $('conflictBackup').disabled=isBusy||!ready;
   $('editorPanel').inert = Boolean(isBusy);
 }
 
@@ -109,6 +113,20 @@ async function validateDraftImages(stand) {
   }
 }
 
+async function replaceFromBackup(stand,message) {
+  await validateDraftImages(stand);
+  const pending=Object.values(bildStatus).map(st=>st.pending).filter(Boolean);
+  if(logoPending)pending.push(logoPending);
+  await Promise.allSettled(pending);
+  const previous=collectStand(), protectedBefore=storageProtected, wasDirty=dirty;
+  if(await adoptDraft(stand,message))return;
+  storageProtected=protectedBefore;
+  applyStand(previous);
+  dirty=wasDirty;
+  if(wasDirty)scheduleSave();
+  setStatus('Übernahme nicht gespeichert. Der vorherige Entwurf bleibt geöffnet. Bitte als JSON sichern.','error');
+}
+
 async function adoptDraft(stand,successMessage) {
   if (recognition) {try{recognition.abort();}catch(_){}}
   storageProtected=false;
@@ -129,8 +147,7 @@ async function importDraft(event) {
     const parsed=normalizeStand(JSON.parse(await file.text()));
     if (!confirm('Den aktuellen Entwurf durch die ausgewählte Sicherung ersetzen?')) return;
     setStatus('Entwurf und Fotos werden geladen …');
-    await validateDraftImages(parsed);
-    await adoptDraft(parsed,'Entwurf aus Sicherung geladen.');
+    await replaceFromBackup(parsed,'Entwurf aus Sicherung geladen.');
   } catch (error) {setStatus(error.message || 'Sicherung konnte nicht geladen werden.','error');}
   finally {setBusy(false);}
 }

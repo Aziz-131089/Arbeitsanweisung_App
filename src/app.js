@@ -9,8 +9,7 @@ async function restorePreviousDraft(source) {
     const label=source==='v1'?'GitHub-Version V1':'Testversion V2';
     if(!confirm('Den aktuellen Entwurf durch eine Kopie aus der '+label+' ersetzen? Der alte Entwurf bleibt erhalten.'))return;
     setStatus('Älterer Entwurf wird übernommen …');
-    await validateDraftImages(normalized);
-    await adoptDraft(normalized,'Entwurf aus der '+label+' übernommen. Ursprünglicher Entwurf unverändert.');
+    await replaceFromBackup(normalized,'Entwurf aus der '+label+' übernommen. Ursprünglicher Entwurf unverändert.');
   }catch(e){setStatus(e.message,'error');}
   finally{updatePreviousDraftControls();setBusy(false);}
 }
@@ -45,6 +44,8 @@ async function entwurfZuruecksetzen() {
 
 function bindUI() {
   bindVerteilerUI();
+  watchDraft();
+  $('conflictBackup').addEventListener('click',()=>{void backupDraft();});
   for (const id of META_IDS) {
     $(id).addEventListener('input',()=>{
       if (['docNr','docTitel','docArbeitsplatz'].includes(id)) aktualisiereKopfKurz();

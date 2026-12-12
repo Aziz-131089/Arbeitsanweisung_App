@@ -34,8 +34,11 @@ function collectStand() {
 
 function stepDataFromUI(id) {
   const st=bildStatus[id];
+  // A save may run during a drag. A pointer cancellation must never
+  // restore an unfinished annotation or pan on the next page load.
+  const committed = st.aktion?.before || st;
   return {kurztitel:$('kurztitel-'+id).value,taetigkeit:$('taetigkeit-'+id).value,werkzeuge:$('werkzeuge-'+id).value,sicherheit:$('sicherheit-'+id).value,
-    bildDataUrl:st.bildDataUrl,formen:clone(st.formen),view:clone(st.view),canvasSize:clone(st.canvasSize),werkzeug:st.werkzeug,
+    bildDataUrl:st.bildDataUrl,formen:clone(committed.formen),view:clone(committed.view),canvasSize:clone(st.canvasSize),werkzeug:st.werkzeug,
     verlauf:clone(st.verlauf),legacyStretch:Boolean(st.legacyStretch)};
 }
 

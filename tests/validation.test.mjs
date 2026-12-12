@@ -24,3 +24,9 @@ test('Integrität des eingebetteten docx-Bundles gemäß vendor/README.md', asyn
   assert.equal(createHash('sha256').update(bundle).digest('hex'),
     'ecef72931c98461fc327aa6e95867820aced5db4c3d971ac5ad38ccda21dd360');
 });
+
+test('Entwürfe akzeptieren keine externen Bildquellen', () => {
+  const url = 'https://example.invalid/photo.png';
+  assert.throws(() => normalizeStand({schritte:[{bildDataUrl:url}]}), /Bildformat/);
+  assert.throws(() => normalizeStand({logoDataUrl:url,schritte:[]}), /logo/);
+});
