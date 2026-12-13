@@ -1,6 +1,6 @@
 {
   "name": "dedak2-arbeitsanweisung",
-  "version": "3.3.5",
+  "version": "3.3.7",
   "private": true,
   "type": "module",
   "description": "Mobile Arbeitsanweisungs-App mit lokalem Entwurf und nativem Word-Export",
@@ -8,6 +8,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "check": "node scripts/build.mjs --check",
+    "check:dist": "node scripts/build.mjs --check-dist",
     "test": "npm run check && node --test",
     "test:browser": "npm run check && python tests/browser.py",
     "verify:refactor": "node scripts/verify-v32-parity.mjs"

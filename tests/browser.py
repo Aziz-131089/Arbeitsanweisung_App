@@ -20,17 +20,35 @@ class Editor(unittest.TestCase):
         cls.addClassCleanup(cls.browser.close)
 
     def setUp(self):
-        context = self.browser.new_context(viewport={"width": 360, "height": 780},
-                                          is_mobile=True, has_touch=True)
-        self.addCleanup(context.close)
-        p = self.p = context.new_page()
         self.errors = []
+        self.p = self.isolated_page()
+        self.field = self.p.locator('[id^="taetigkeit-"]').first
+
+    def isolated_page(self):
+        context = self.browser.new_context(viewport={"width": 360, "height": 780},
+                                           is_mobile=True, has_touch=True, service_workers="block")
+        self.addCleanup(context.close)
+        p = context.new_page()
         p.on("pageerror", lambda error: self.errors.append(str(error)))
-        context.route("**/*", lambda route: route.fulfill(path="index.html")
-                if route.request.url == "https://app.test/index.html" else route.abort())
+        # Fail on network attempts, even if an aborted request would otherwise
+        # be silently ignored. Never copy request URLs or payloads into logs.
+        def local_only(route):
+            request = route.request
+            if (request.method == "GET" and request.is_navigation_request()
+                    and request.url == "https://app.test/index.html"):
+                return route.fulfill(path="index.html")
+            self.errors.append(f"Unerwartete Anfrage ({request.method} {request.resource_type})")
+            route.abort()
+
+        def block_socket(socket):
+            self.errors.append("Unerwartete WebSocket-Verbindung")
+            socket.close()
+
+        context.route("**/*", local_only)
+        context.route_web_socket("**/*", block_socket)
         p.goto("https://app.test/index.html")
         expect(p.locator("#saveBtn")).to_be_enabled()
-        self.field = p.locator('[id^="taetigkeit-"]').first
+        return p
 
     def tearDown(self):
         self.assertEqual(self.errors, [])
@@ -286,6 +304,37 @@ class Editor(unittest.TestCase):
                 p.set_viewport_size({"width": width, "height": 820})
                 self.assertEqual(p.evaluate("document.documentElement.scrollWidth"), width)
 
+    def test_mobile_toolbar_and_document_style(self):
+        p = self.p
+        for width in (320, 390, 720, 768, 1280):
+            with self.subTest(width=width):
+                p.set_viewport_size({"width": width, "height": 820})
+                actions = p.locator("#appToolbar > .button-row .btn")
+                self.assertEqual(actions.count(), 4)
+                boxes = actions.evaluate_all("""buttons => buttons.map(button => {
+                  const {left, top, width, height} = button.getBoundingClientRect();
+                  return {left, top, width, height, fits:button.scrollWidth<=button.clientWidth+1};
+                })""")
+                self.assertTrue(all(b['fits'] and b['height']>=44 and b['left']>=0
+                                    and b['left']+b['width']<=width+1 for b in boxes))
+                if width<=720:
+                    self.assertEqual([b['top']==boxes[0]['top'] for b in boxes],
+                                     [True, True, False, False])
+                    self.assertEqual(boxes[2]['top'],boxes[3]['top'])
+                    self.assertAlmostEqual(boxes[0]['width'],boxes[1]['width'],delta=1)
+        status = p.locator('#speicherStatus')
+        for kind, color in [('warning', 'rgb(146, 64, 14)'), ('error', 'rgb(185, 28, 28)'), ('ok', 'rgb(22, 101, 52)')]:
+            status.evaluate('(node, kind) => node.dataset.kind = kind', kind)
+            expect(status).to_have_css('color', color)
+        p.click("#previewTab")
+        sheet = p.locator("#previewSheets .aa-sheet").first
+        expect(sheet).to_be_visible()
+        self.assertIn('Arial', sheet.evaluate('s => getComputedStyle(s).fontFamily'))
+        self.assertEqual(p.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--form-blue').trim()"), '#1256ad')
+        p.emulate_media(media="print")
+        expect(p.locator("#appToolbar")).to_be_hidden()
+        self.assertEqual(p.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--form-blue')"),'')
+
     def test_storage(self):
         p = self.p
         self.field.fill("lokal")
@@ -333,6 +382,17 @@ class Editor(unittest.TestCase):
         p.click("#saveBtn")
         self.assertEqual(p.evaluate("key => localStorage.getItem(key)", key), "null")
 
+    def test_import_external_photo(self):
+        p = self.p
+        self.field.fill("Vorher")
+        draft = {"version": 3, "schritte": [{"bildDataUrl": "https://example.invalid/test.jpg"}]}
+        p.set_input_files("#restoreFile", {"name": "extern.json", "mimeType": "application/json",
+                                           "buffer": json.dumps(draft).encode()})
+        expect(p.locator("#speicherStatus")).to_contain_text("nicht unterstütztes Bildformat")
+        expect(self.field).to_have_value("Vorher")
+        p.reload()
+        expect(self.field).to_have_value("Vorher")
+
     def test_backup(self):
         p = self.p
         self.field.fill("Markierung")
@@ -355,6 +415,31 @@ class Editor(unittest.TestCase):
         p.reload()
         expect(self.field).to_have_value("Markierung")
         self.assertEqual(p.evaluate("collectStand().schritte[0].formen[0].nummer"), 1)
+
+    def test_backup_new_profile(self):
+        p = self.p
+        self.field.fill("Prüfprofil A")
+        self.upload_jpeg(600,800)
+        p.locator(".tool-number").tap()
+        p.locator("canvas").tap()
+        p.locator('input[type="range"]:visible').press("PageUp")
+        original = p.evaluate("collectStand().schritte[0]")
+        p.click(".draft-tools summary")
+        with p.expect_download() as download:
+            p.click("#backupBtn")
+
+        other = self.isolated_page()
+        other_field = other.locator('[id^="taetigkeit-"]').first
+        expect(other_field).to_have_value("")
+        other.once("dialog", lambda dialog: dialog.accept())
+        other.set_input_files("#restoreFile", str(download.value.path()))
+        expect(other.locator("#speicherStatus")).to_contain_text("aus Sicherung geladen")
+        other.reload()
+        expect(other.locator(".edit-photo")).to_be_enabled()
+        self.assertEqual(other.evaluate("collectStand().schritte[0]"), original)
+        other_field.fill("Prüfprofil B")
+        p.reload()
+        expect(self.field).to_have_value("Prüfprofil A")
 
     def test_validation(self):
         p = self.p

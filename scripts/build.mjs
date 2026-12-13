@@ -6,6 +6,8 @@ import {fileURLToPath} from 'node:url';
 
 export const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const read=name=>fs.readFile(path.join(root,name),'utf8');
+const releaseNames=['index.html','vorschau.html'];
+const dist=path.join(root,'dist');
 export const sourceOrder=Object.freeze([
   'config.js','verteiler.js','state.js','form.js','storage.js','steps.js',
   'bildeditor.js','speech.js','document-model.js','preview.js','word.js','export.js','app.js'
@@ -46,20 +48,52 @@ export async function buildHtml(){
   if(/__(?:STYLES|DOCX_LIBRARY|APPLICATION_SCRIPT|APP_VERSION|ESW_LOGO_DATA)__/.test(result))throw Error('Nicht ersetzter Build-Marker.');
   return result;
 }
+// Never remove unexpected files automatically. They may be private backups.
+// Check the directory before writing and verify exact bytes after the build.
+export async function verifyAssets(directory, expectedHtml) {
+  if (!(await fs.lstat(directory)).isDirectory()) throw Error('dist muss ein reguläres Verzeichnis sein.');
+  const entries = await fs.readdir(directory);
+  if (entries.some(name => !releaseNames.includes(name))) {
+    throw Error('Unerwartete Dateien in dist. Inhalt vor einer Veröffentlichung prüfen und separat sichern.');
+  }
+  const expected = expectedHtml === undefined ? null : Buffer.from(expectedHtml);
+  for (const name of releaseNames) {
+    if (!expected && !entries.includes(name)) continue;
+    const file = path.join(directory, name);
+    const stat = await fs.lstat(file);
+    if (!stat.isFile() || stat.nlink !== 1) throw Error('Ungültiger Dateityp oder Verknüpfung in dist.');
+    if (expected && (stat.size !== expected.length || !(await fs.readFile(file)).equals(expected))) {
+      throw Error(`dist/${name} weicht vom Quellcode ab.`);
+    }
+  }
+}
+
 async function main(){
   const check=process.argv.includes('--check');
+  const checkDist=process.argv.includes('--check-dist');
+  const config=JSON.parse(await read('wrangler.jsonc'));
+  if (config.assets?.directory !== './dist') throw Error('Nur ./dist ist als Auslieferungsordner freigegeben.');
   const html=await buildHtml();
-  for(const name of ['index.html','vorschau.html']){
+  if (checkDist) {
+    await verifyAssets(dist,html);
+    console.log('PASS: dist enthält ausschließlich beide geprüften HTML-Dateien.');
+    return;
+  }
+  if (!check) {
+    await fs.mkdir(dist,{recursive:true});
+    await verifyAssets(dist);
+  }
+  for(const name of releaseNames){
     if(check){
       if(await read(name)!==html)throw Error(`${name} weicht vom Quellcode ab. Bitte npm run build ausführen und generierte HTML-Dateien mitcommitten.`);
     }else{
       // Root HTML copies still support the current GitHub Pages paths and
       // the old Cloudflare copy command. Cloudflare serves only dist/.
-      await fs.mkdir(path.join(root,'dist'),{recursive:true});
       await fs.writeFile(path.join(root,name),html);
-      await fs.writeFile(path.join(root,'dist',name),html);
+      await fs.writeFile(path.join(dist,name),html);
     }
   }
+  if (!check) await verifyAssets(dist,html);
   console.log(check?'PASS: Generierte HTML-Dateien stimmen exakt mit dem Quellcode überein.':`Build erfolgreich: index.html und vorschau.html, jeweils ${Buffer.byteLength(html)} Bytes.`);
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))await main();
