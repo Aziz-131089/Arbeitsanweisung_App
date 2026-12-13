@@ -122,6 +122,7 @@ function updateStepNavigation(){
   $('stepPosition').textContent=idx<0?'Arbeitsschritte':'Schritt '+(idx+1)+' von '+cards.length;
   const complete=cards.filter(c=>stepComplete(Number(c.dataset.stepId))).length;
   $('stepCount').textContent=complete+' von '+cards.length+' mit Bild und Text';
+  if ($('stepOverview').open) refreshStepOverview();
   $('stepPrevBtn').disabled=idx<=0;
   $('stepNextBtn').textContent=idx===cards.length-1?'+ Nächster Schritt':'Nächster Schritt';
   $('stepNextBtn').disabled=idx===cards.length-1&&cards.length>=250;

@@ -1,5 +1,16 @@
 # Änderungshistorie
 
+## V3.3.9 – Schrittübersicht
+
+- Die Schrittnummer in der unteren Leiste öffnet die Übersicht. Eine Nummer oder ein Stichwort führt zum gesuchten Arbeitsschritt. Die Filter zeigen Schritte ohne Bild oder ohne Tätigkeitsbeschreibung. Die Übersicht setzt keine neuen Pflichtfelder.
+- Drei neue Bedienprüfungen decken Touch, Tastatur, die Suche und den Status nach Bearbeitung, Umsortieren und Neuladen ab. Sie lassen sich mit `npm run test:ui` ausführen.
+
+## V3.3.8 – Entwürfe sichern und wieder öffnen
+
+- „Sichern / Laden“ öffnet die bestehende Entwurfsverwaltung. Lokale Speicherfehler bleiben sichtbar. Die App prüft die Sicherungsdatei vor der Übernahme und hält bei Bild- oder Speicherfehlern den bisherigen Entwurf offen.
+- Neue JSON-Sicherungen enthalten nach Möglichkeit eine SHA-256-Prüfsumme gegen versehentliche Änderungen. Die Datei enthält Texte, Bilder und Bearbeitungsdaten im Klartext und muss geschützt aufbewahrt werden. Erst eine separate Kopie außerhalb des Geräts schützt vor Geräteverlust.
+- Frühere JSON-Sicherungen bleiben lesbar. Das Entwurfsformat, die Speicherschlüssel und das Word-Layout bleiben unverändert.
+
 ## V3.3.5 – Mobile Bildbearbeitung und Schrittwechsel, 12.12.2026
 
 - Drei neue Chromium-Tests scheiterten zunächst. Beim Ziehen in der Mitte einer Nummer veränderte sich deren Radius, eine während des Speicherns abgebrochene Markierung erschien nach dem Neuladen wieder und der Tastaturfokus blieb beim Schrittwechsel auf der Navigation.

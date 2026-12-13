@@ -8,3 +8,4 @@ coverage/
 !.env.example
 *.docx
 *_Entwurf.json
+*_Rohkopie.json

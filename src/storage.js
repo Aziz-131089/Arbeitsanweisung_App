@@ -8,6 +8,17 @@ let expectedDbTime = null;
 let draftConflict = false;
 let draftChannel = null;
 let sharedDraft = false;
+let replacingDraft = false;
+
+function draftHealth(failed) {
+  // Keep the storage warning visible even when preview or Word reports success.
+  const label = globalThis.document?.getElementById?.('localDraftHealth');
+  if (!label) return;
+  label.toggleAttribute('data-error',failed);
+  label.textContent = failed
+    ? 'Lokal nicht gesichert. Offen lassen und als JSON herunterladen.'
+    : 'Nur in diesem Browser · Für den Gerätewechsel eine Datei sichern.';
+}
 
 function stopConflictingSave() {
   if (draftConflict) return;
@@ -181,6 +192,9 @@ async function loadInitialStand() {
   const stored=newestDraft(savedLocal,savedIDB);
   storageMode=localWritable?'localStorage':db?'indexedDB':'none';
   if(stored){
+    // A readable fallback may be the only copy. Retain damaged primary
+    // storage and continue exclusively in the independently readable store.
+    if (!localReadable && stored === savedIDB) localWritable = false;
     storageMode=stored===savedLocal?'localStorage':'indexedDB';
     if(stored===savedLocal)lastSnapshotSize=JSON.stringify(savedLocal).length;
     return {stand:normalizeStand(stored),migrated:false,readFailed,existing:true};
@@ -192,8 +206,10 @@ async function loadInitialStand() {
 }
 
 function scheduleSave(immediate = false) {
-  if (!ready || applyingData) return;
+  if (!ready || applyingData || replacingDraft) return;
   if (typeof navigator!=='undefined' && navigator.userActivation?.isActive) requestPersistentStorage();
+  const previousResult = globalThis.document?.getElementById?.('backupResult');
+  if (previousResult) previousResult.hidden = true;
   dirty = true;
   previewCurrent = false;
   document.body.removeAttribute('data-print-ready');
@@ -220,14 +236,15 @@ function speichernLokal(manual = false) {
     if (draftConflict) return false;
     if (seq === saveSeq && saveTimer === null) {
       dirty = !success;
+      draftHealth(!success);
       if (success) {
         storageMode=mode;
         if (!busy || manual) {
           const time = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-          setStatus('Automatisch gespeichert · '+time+(mode==='indexedDB'?' · großer Bildspeicher':'')+' · bleibt beim nächsten Öffnen erhalten','ok');
+          setStatus((manual?'Lokal gespeichert · ':'Automatisch gespeichert · ')+time+(mode==='indexedDB'?' · großer Bildspeicher':''),'ok');
         }
       } else {
-        setStatus('Entwurf konnte nicht gespeichert werden. Bitte als JSON sichern; der aktuelle Inhalt bleibt im geöffneten Fenster erhalten.', 'error');
+        setStatus('Entwurf konnte nicht gespeichert werden. Bitte als JSON sichern und Fenster offen lassen.', 'error');
       }
     }
     return success;
@@ -279,7 +296,7 @@ function writeSnapshot(snapshot,seq,finish,largePhotos) {
 }
 
 function flushPendingDraft() {
-  if(ready&&!applyingData&&dirty&&(saveTimer!==null||!savingSeq)) void speichernLokal();
+  if(ready&&!applyingData&&!replacingDraft&&dirty&&(saveTimer!==null||!savingSeq)) void speichernLokal();
 }
 
 function requestPersistentStorage() {
