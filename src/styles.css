@@ -226,6 +226,166 @@
       .bottom-actions .btn { flex: 1; }
       .preview-scroll { padding: 3px 0 10px; }
     }
+    /* DEDAK2 forms. Do not change A4 measurement, print styles or the document model. */
+    @media screen {
+      :root {
+        --form-ink: #112c44;
+        --form-note: #4c6275;
+        --form-line: #d6e0e8;
+        --form-blue: #1256ad;
+        --form-navy: #102d45;
+        --form-pale: #edf4ff;
+        --form-mint: #00736c;
+        --form-font: "Segoe UI", Arial, sans-serif;
+        --form-shadow: 0 2px 6px #173a5808;
+      }
+      :root body {
+        background: #f3f6f9;
+      }
+      :root :is(.app-header, #appToolbar, #editorPanel, .step-navigation) {
+        color: var(--form-ink);
+      }
+      :root :is(.app-header, #appToolbar, #speicherStatus, #editorPanel, .step-navigation) {
+        font-family: var(--form-font);
+        font-variant-numeric: tabular-nums;
+      }
+      :root :is(#appToolbar, #editorPanel, .step-navigation) :is(button, input, select, textarea) {
+        font-family: var(--form-font);
+        accent-color: var(--form-blue);
+      }
+      :root :is(#appToolbar, #editorPanel, .step-navigation) :focus-visible {
+        outline: 3px solid #0b85c5;
+        outline-offset: 3px;
+        scroll-margin-block: 100px;
+      }
+      :root :is(.toolbar, #editorPanel .card, .psa-box) {
+        border-radius: 14px;
+        box-shadow: var(--form-shadow);
+      }
+      :root :is(.toolbar, #editorPanel .card:not(.step-open)) {
+        border-color: var(--form-line);
+      }
+      :root :is(#appToolbar, #editorPanel, .step-navigation) .btn {
+        border-radius: 8px;
+        font-weight: 600;
+        touch-action: manipulation;
+        line-height: 1.28;
+      }
+      :root :is(#appToolbar, #editorPanel, .step-navigation) .btn:not(.btn-blue, .btn-dark, .btn-danger, .active, .tab) {
+        color: #355369;
+        border-color: #c1d0dd;
+      }
+      :root :is(#appToolbar, #editorPanel, .step-navigation) .btn-blue {
+        background: var(--form-blue);
+        border-color: var(--form-blue);
+        color: white;
+      }
+      :root :is(#appToolbar, #editorPanel, .step-navigation) .btn-blue:enabled:hover {
+        background: #093f85;
+        border-color: #093f85;
+      }
+      :root :is(#appToolbar, #editorPanel, .step-navigation) .btn:disabled {
+        background: #e8eef3;
+        color: #556676;
+        border-color: var(--form-line);
+        opacity: 1;
+      }
+      :root #editorPanel :is(input[type="text"], input[type="date"], select, textarea) {
+        border-radius: 8px;
+        font-size: 16px;
+        font-weight: 400;
+        min-height: 44px;
+      }
+      :root #editorPanel :is(input[type="text"], input[type="date"], select) {
+        border-color: #9aafbf;
+        color: var(--form-ink);
+      }
+      :root .app-header h1 {
+        font-size: clamp(22px, 3.2vw, 32px);
+        letter-spacing: -.025em;
+      }
+      :root .app-header .eyebrow {
+        color: var(--form-mint);
+        letter-spacing: .085em;
+      }
+      :root .app-header .test-tag {
+        background: #e2f5ee;
+        color: #165348;
+        border-radius: 5px;
+        letter-spacing: .03em;
+      }
+      :root :is(.app-badge, #speicherStatus:not([data-kind]), #editorPanel .hint) {
+        color: var(--form-note);
+      }
+      :root #appToolbar .tabs {
+        border-radius: 10px;
+        background: #e2eaf1;
+      }
+      :root #appToolbar .tab[aria-selected="true"] {
+        background: white;
+        color: var(--form-blue);
+        box-shadow: 0 1px 3px #102d4520;
+      }
+      :root #editorPanel details.card {
+        padding-block: 8px;
+      }
+      :root #editorPanel details.card > summary {
+        min-height: 44px;
+        color: var(--form-ink);
+        padding-block: 10px;
+        overflow-wrap: anywhere;
+      }
+      :root #editorPanel details.card[open] > summary {
+        color: var(--form-blue);
+      }
+      :root #editorPanel .step-open {
+        border-color: #8db4df;
+      }
+      :root #editorPanel .step-toggle[aria-expanded="true"] {
+        background: var(--form-pale);
+        color: var(--form-ink);
+      }
+      :root #editorPanel .step-toggle:focus-visible {
+        outline-offset: -4px;
+      }
+      :root #editorPanel .step-open .step-num {
+        background: var(--form-blue);
+        border-radius: 9px;
+        color: white;
+      }
+      :root #editorPanel .image-placeholder {
+        color: var(--form-note);
+        background: #f7fafc;
+        border-color: #99adbf;
+        border-radius: 10px;
+      }
+      :root #editorPanel .btn.active {
+        background: var(--form-navy);
+        color: white;
+        border-color: var(--form-navy);
+      }
+      :root .step-navigation {
+        border-color: var(--form-line);
+        box-shadow: 0 -3px 14px #102d4512;
+      }
+    }
+    @media screen and (max-width: 720px) {
+      :root #appToolbar > .button-row {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        width: 100%;
+        gap: 8px;
+      }
+      :root #appToolbar .tabs {
+        display: grid;
+        grid-template-columns: minmax(0, 3fr) minmax(0, 5fr);
+      }
+      :root #appToolbar .tabs .btn {
+        padding-inline: 6px;
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+    }
     @page { size: A4 portrait; margin: 0; }
     @media print {
       html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
