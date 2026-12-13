@@ -7,9 +7,8 @@ async function restorePreviousDraft(source) {
     if(!old)throw new Error('Kein älterer Entwurf in diesem Browser verfügbar.');
     const normalized=normalizeStand(old);
     const label=source==='v1'?'GitHub-Version V1':'Testversion V2';
-    if(!confirm('Den aktuellen Entwurf durch eine Kopie aus der '+label+' ersetzen? Der alte Entwurf bleibt erhalten.'))return;
     setStatus('Älterer Entwurf wird übernommen …');
-    await replaceFromBackup(normalized,'Entwurf aus der '+label+' übernommen. Ursprünglicher Entwurf unverändert.');
+    await replaceFromBackup(normalized,'Entwurf aus der '+label+' übernommen. Ursprünglicher Entwurf unverändert.',label+' · Original bleibt erhalten.');
   }catch(e){setStatus(e.message,'error');}
   finally{updatePreviousDraftControls();setBusy(false);}
 }
@@ -18,7 +17,7 @@ async function entwurfZuruecksetzen() {
   if (!ready || busy) return;
   if (!confirm('Eine neue Arbeitsanweisung beginnen? Der bisherige Entwurf wird ersetzt. Falls du ihn später weiterbearbeiten möchtest, sichere ihn zuerst als JSON. Unternehmen, Logo, Verteiler, Ersteller und Bildgröße werden übernommen.')) return;
   setBusy(true);
-  if (recognition) {try{recognition.abort();}catch(_){}}
+  cancelDictation();
   try{
     await Promise.allSettled([...Object.values(bildStatus).map(st=>st.pending).filter(Boolean),...(logoPending?[logoPending]:[])]);
     const previous=collectStand(), wasProtected=storageProtected, next=defaultStand(false);
@@ -44,6 +43,7 @@ async function entwurfZuruecksetzen() {
 
 function bindUI() {
   bindVerteilerUI();
+  bindStepOverview();
   watchDraft();
   $('conflictBackup').addEventListener('click',()=>{void backupDraft();});
   for (const id of META_IDS) {
@@ -83,6 +83,13 @@ function bindUI() {
     $('actualSizeBtn').setAttribute('aria-pressed',String(zoom==='actual'));
     fitPreview();
   });
+  $('manageDraftBtn').addEventListener('click',()=>{
+    if (!ready || busy) return;
+    showPanel('edit');
+    $('draftTools').open=true;
+    $('draftTools').querySelector('summary').focus({preventScroll:true});
+    $('draftTools').scrollIntoView({block:'center'});
+  });
   $('backupBtn').addEventListener('click',()=>{void backupDraft();});
   $('restoreBtn').addEventListener('click',()=>$('restoreFile').click());
   $('restoreFile').addEventListener('change',event=>{void importDraft(event);});
@@ -92,7 +99,9 @@ function bindUI() {
   window.addEventListener('resize',fitPreview);
   window.addEventListener('keydown',event=>{
     if ((event.ctrlKey||event.metaKey) && event.key.toLowerCase()==='p') {
-      event.preventDefault(); void printDocument();
+      event.preventDefault();
+      if ($('stepOverview').open) $('stepOverview').close();
+      void printDocument();
     }
   });
   if (window.ResizeObserver) new ResizeObserver(fitPreview).observe($('previewScroll'));
@@ -102,7 +111,7 @@ function bindUI() {
   window.addEventListener('pagehide',flushPendingDraft);
   window.addEventListener('beforeunload',event=>{
     flushPendingDraft();
-    if (dirty || logoPending || Object.values(bildStatus).some(st=>st.pending)) {
+    if (dirty || replacingDraft || logoPending || Object.values(bildStatus).some(st=>st.pending)) {
       event.preventDefault(); event.returnValue='';
     }
   });
@@ -125,6 +134,7 @@ async function initialize() {
         if(await speichernLokal(true))setStatus('Entwurf aus '+(result.source==='v1'?'V1':'V2')+' vollständig übernommen. Der alte Entwurf bleibt unverändert.','ok');
       }finally{setBusy(false);}
     } else if (result.readFailed || storageMode==='none') {
+      if (storageMode==='none') draftHealth(true);
       setStatus('Lokaler Speicher eingeschränkt. Bitte den Entwurf zusätzlich als JSON sichern.','warning');
     } else if (result.existing) {
       setStatus('Letzte AA wiederhergestellt · Änderungen werden automatisch gespeichert.','ok');
@@ -136,6 +146,7 @@ async function initialize() {
     applyStand(defaultStand(true));
     ready=true;
     storageProtected=true;
+    draftHealth(true);
     $('initialLoading').hidden=true;
     showPanel('edit'); setBusy(false);
     updatePreviousDraftControls();

@@ -1,10 +1,14 @@
 # DEDAK2 – Arbeitsanweisungs-App V3.3
 
-Mobile, deutschsprachige App zur Erstellung bebilderter Arbeitsanweisungen direkt im Browser. Mit DIN-A4-Vorschau, Bildmarkierungen, nativer Word-Datei und lokaler Entwurfssicherung. V3.3 ist ausschließlich eine technische Strukturmigration der bereits getesteten V3.2; Oberfläche, Bedienung, Datenformat und Word-Layout bleiben unverändert.
+Mobile, deutschsprachige App zur Erstellung bebilderter Arbeitsanweisungen direkt im Browser. Mit DIN-A4-Vorschau, Bildmarkierungen, nativer Word-Datei und lokaler Entwurfssicherung. V3.3.0 übernahm die technische Strukturmigration der V3.2. V3.3.7 ergänzt die gemeinsame DEDAK2-Bildschirmgestaltung für die eigenständige App. Das Datenformat und das Word-Layout bleiben unverändert.
 
 - Produktiv: https://arbeitsanweisung.dedak2.workers.dev/
 - Quellcode: https://github.com/Aziz-131089/Arbeitsanweisung_App
 - Ausgangsstand: Commit `071f57ae7dc24128183722ba7bc49dea81bcc274` (V3.2).
+
+### Einen Schritt wiederfinden
+
+Unten „Übersicht“ öffnen. Eine Nummer sucht nach der sichtbaren Position. Stichwörter finden auch Texte in Tätigkeit, Werkzeugen und Sicherheitshinweisen. Ein eindeutiger Treffer lässt sich mit Enter öffnen. Bei mehreren Ergebnissen mit den Pfeiltasten auswählen und mit Enter bestätigen. Escape schließt die Übersicht. „Bild fehlt“ und „Text fehlt“ filtern die Treffer. Ein Schritt ohne beides taucht in beiden Filtern auf. Die Hinweise ändern keine Freigaberegeln.
 
 ## 1. Entwicklungsstruktur
 
@@ -18,12 +22,14 @@ Mobile, deutschsprachige App zur Erstellung bebilderter Arbeitsanweisungen direk
 | `src/form.js` | Formulardaten, Status, Daten aus der Oberfläche lesen |
 | `src/storage.js` | Lokaler Speicher, IndexedDB, Übernahme älterer Entwürfe, Wiederherstellung |
 | `src/steps.js` | Arbeitsschritte, Reihenfolge, Kopieren, Löschen und Navigation |
+| `src/step-overview.js` | Schrittübersicht, Suche und Filter auf Grundlage der vorhandenen Karten |
 | `src/bildeditor.js` | Fotos, Zoom, Ausschnitt, Markierungen, Rückgängig, Logo |
 | `src/speech.js` | Optionale Spracheingabe |
 | `src/document-model.js` | Gemeinsames Dokumentmodell und Bild-/Spaltenmaße |
 | `src/preview.js` | Vorschau, Kopf-/Fußzeilen und A4-Seitenaufteilung |
 | `src/word.js` | Native DOCX-Generierung |
-| `src/export.js` | Vorschau öffnen, Druck, Download und JSON-Import/-Export |
+| `src/export.js` | Vorschau öffnen, Druck, Download |
+| `src/backup.js` | JSON-Sicherung mit optionaler Prüfsumme, Eingangsprüfung und Entwurfswechsel |
 | `src/app.js` | Ablaufsteuerung, UI-Ereignisse, Start der App, Entwurfswechsel |
 | `assets/` | Einzelne bereits verwendete Layout-Ressourcen (Logo) |
 | `vendor/` | Unveränderte Word-Bibliothek docx 9.6.1 inkl. Lizenz |
@@ -54,10 +60,20 @@ Die HTML-Dateien enthalten alle Styles, den Anwendungscode, das eingebettete Log
 |---|---|
 | `npm run build` | Reproduzierbare Ausgabe aus `src/`, `assets/` und `vendor/` |
 | `npm run check` | Prüft, ob `index.html` und `vorschau.html` aktuell sind |
+| `npm run check:dist` | Prüft nach dem Build Ordner, Dateitypen und Inhalt der beiden freigegebenen HTML-Dateien |
+| `npm run test:ui` | Drei gezielte Bedienprüfungen der Schrittübersicht. Mit `AA_BROWSER=firefox` oder `AA_BROWSER=webkit` auch mit der jeweiligen installierten Playwright-Engine ausführbar |
+| `npm run test:browser` | Testet in Chromium unter anderem die Übernahme einer Sicherung in ein frisches Browserprofil und prüft auf unerwartete Netzwerkanfragen |
 | `npm test` | Prüft die generierten Dateien und führt die Funktionstests aus |
 | `npm run verify:refactor` | Historischer V3.2-Paritätstest – nur für V3.3; bei künftigen echten Funktionsänderungen ist eine Abweichung erwünscht |
 
-Alle fünf Testsuiten sind mit Node-Standardmitteln ausführbar. Sie prüfen unter anderem Speicher- und Datenmigration, Speichern bei knappem Speicher, Wiederherstellung, Rückgängig/Markierungen, Hochformatmaße sowie echte DOCX-Ausgabe inkl. Word-Feldern. Der Paritätstest vergleicht den SHA-256-Wert der auf V3.2 rückbeschrifteten HTML-Ausgabe mit dem bestätigten alten GitHub-Stand: Alle Bytes außer vier Versionsangaben müssen identisch sein.
+Die Node-Tests prüfen unter anderem Speicher- und Datenmigration, Speichern bei knappem Speicher, Wiederherstellung, Rückgängig/Markierungen, Hochformatmaße, die DOCX-Ausgabe einschließlich Word-Feldern und die Dateien für die Auslieferung. Die Browserprüfungen benötigen zusätzlich Playwright, Chromium und pdftotext gemäß AGENTS.md.
+
+Der gezielte Wiederherstellungstest lässt sich mit installierten Playwright-Browsern auch außerhalb von Chromium ausführen. Für Firefox wird eine schmale Ansicht mit Touch verwendet. Firefox emuliert hier kein Mobilgerät.
+
+```sh
+AA_BROWSER=firefox python -B tests/browser.py Editor.test_backup_new_profile Editor.test_reject_checksum_and_cancel_recovery Editor.test_image_failure_during_restore Editor.test_import_quota Editor.test_unreadable_local_photo_rescue
+AA_BROWSER=webkit python -B tests/browser.py Editor.test_backup_new_profile Editor.test_reject_checksum_and_cancel_recovery Editor.test_image_failure_during_restore Editor.test_import_quota Editor.test_unreadable_local_photo_rescue
+```
 
 ## 3. Einmalige Übernahme in GitHub und Cloudflare
 

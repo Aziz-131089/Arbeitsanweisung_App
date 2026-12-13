@@ -30,6 +30,10 @@
       </div>
     </div>
     <div id="speicherStatus" class="status-note" role="status" aria-live="polite">Entwurf wird geladen …</div>
+    <div class="status-note draft-access">
+      <span id="localDraftHealth">Nur in diesem Browser · Für den Gerätewechsel eine Datei sichern.</span>
+      <button id="manageDraftBtn" class="btn" type="button" aria-controls="draftTools">Sichern / Laden</button>
+    </div>
     <div id="draftConflict" class="status-note" data-kind="error" role="alert" hidden>
       Ein anderer Tab hat den Entwurf geändert oder gelöscht. Hier wird nichts mehr gespeichert.
       Eigene Änderungen als JSON sichern, dann diese Seite neu laden.
@@ -134,14 +138,15 @@
         <button type="button" class="btn btn-dark" id="addStepBtn">+ Arbeitsschritt hinzufügen</button>
         <button type="button" class="btn btn-blue" id="bottomPreviewBtn">Dokumentenvorschau öffnen</button>
       </div>
-      <details class="card draft-tools">
+      <details class="card draft-tools" id="draftTools">
         <summary>Entwurf verwalten</summary>
-        <p class="hint">Deine letzte AA wird automatisch auf diesem Gerät in diesem Browser gespeichert und beim nächsten Öffnen wieder geladen. Erst „Neue AA“ beginnt einen neuen Entwurf. Beim Löschen der Browserdaten, im privaten Modus oder auf einem anderen Gerät kann der Entwurf fehlen. Eine JSON-Sicherung enthält alle Texte, Bilder, Markierungen und Bildausschnitte. Die optionale Spracheingabe nutzt die Spracherkennung des Browsers, ggf. einen Dienst des Browseranbieters.</p>
+        <p class="hint">Vor Gerätewechsel oder Löschen von Browserdaten den Entwurf als JSON sichern. Die Datei enthält Texte, Fotos und Markierungen im Klartext. Den vollständigen Download prüfen und eine Kopie geschützt außerhalb dieses Geräts ablegen. Zum Wiederherstellen „Entwurf laden“ wählen, Angaben prüfen und das Ersetzen bestätigen. Die optionale Spracheingabe kann einen Dienst des Browseranbieters verwenden.</p>
         <div class="button-row">
           <button class="btn" id="backupBtn" type="button">Entwurf sichern (.json)</button>
           <button class="btn" id="restoreBtn" type="button">Entwurf laden (.json)</button>
           <input id="restoreFile" type="file" accept=".json,application/json" hidden>
         </div>
+        <p class="hint" id="backupResult" hidden></p>
         <div id="legacyDraftControls" hidden>
           <p class="hint">Ältere Entwürfe auf diesem Gerät können als Kopie übernommen werden. Ihre Originaldaten bleiben unverändert.</p>
           <div class="button-row">
@@ -150,7 +155,50 @@
           </div>
         </div>
       </details>
-      <nav class="step-navigation" aria-label="Arbeitsschritte navigieren"><button type="button" class="btn" id="stepPrevBtn">Zurück</button><span class="step-position" id="stepPosition" aria-live="polite">Arbeitsschritte</span><button type="button" class="btn btn-blue" id="stepNextBtn">Nächster Schritt</button></nav>
+      <nav class="step-navigation" aria-label="Arbeitsschritte navigieren">
+        <button type="button" class="btn" id="stepPrevBtn">Zurück</button>
+        <button type="button" class="btn" id="stepJumpBtn" aria-controls="stepOverview" aria-haspopup="dialog">
+          <span class="step-position" id="stepPosition" aria-live="polite">Arbeitsschritte</span>
+          <span class="step-jump-label">
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M2 3h.5M2 8h.5M2 13h.5M6 3h8M6 8h8M6 13h8"/></svg>
+            Übersicht
+          </span>
+        </button>
+        <button type="button" class="btn btn-blue" id="stepNextBtn">Nächster Schritt</button>
+      </nav>
+      <dialog id="stepOverview" aria-labelledby="overviewTitle">
+        <div class="overview-head">
+          <div class="overview-heading">
+            <h2 id="overviewTitle" tabindex="-1">Schrittübersicht</h2>
+            <button type="button" class="btn" id="closeOverview" aria-label="Übersicht schließen">
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m4 4 12 12M4 16 16 4"/></svg>
+            </button>
+          </div>
+          <div class="overview-progress">
+            <span id="overviewProgress"></span>
+            <progress id="overviewMeter" aria-labelledby="overviewProgress"></progress>
+          </div>
+          <label for="overviewSearch" class="visually-hidden">Schritt nach Nummer oder Stichwort suchen</label>
+          <div class="overview-query">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="5.6"/><path d="m12 12 5 5"/></svg>
+            <input id="overviewSearch" type="search" autocomplete="off" placeholder="Nummer oder Stichwort" enterkeyhint="go" aria-controls="overviewList">
+          </div>
+          <div id="overviewFilters" role="group" aria-label="Arbeitsschritte filtern">
+            <button type="button" data-filter="all" aria-pressed="true">Alle <span></span></button>
+            <button type="button" data-filter="picture" aria-pressed="false">Bild fehlt <span></span></button>
+            <button type="button" data-filter="text" aria-pressed="false">Text fehlt <span></span></button>
+          </div>
+        </div>
+        <div class="overview-list-head">
+          <span id="overviewCount" role="status"></span>
+          <span id="overviewCurrent"></span>
+        </div>
+        <div id="overviewList" role="group" aria-label="Schritt öffnen"></div>
+        <div id="overviewEmpty" hidden>
+          <p>Kein passender Arbeitsschritt.</p>
+          <button type="button" class="btn" id="overviewClear">Suche und Filter zurücksetzen</button>
+        </div>
+      </dialog>
     </div>
     <section id="previewPanel" role="tabpanel" aria-labelledby="previewTab" hidden>
       <div class="preview-toolbar">

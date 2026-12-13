@@ -1,6 +1,7 @@
 """Run from repository root with python tests/browser.py."""
 import base64
 import json
+import os
 import subprocess
 import tempfile
 import unittest
@@ -15,18 +16,25 @@ class Editor(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.runtime = sync_playwright().start()
-        cls.browser = cls.runtime.chromium.launch(executable_path="/usr/bin/chromium")
         cls.addClassCleanup(cls.runtime.stop)
+        cls.engine = os.environ.get("AA_BROWSER","chromium")
+        if cls.engine == "chromium":
+            cls.browser = cls.runtime.chromium.launch(executable_path="/usr/bin/chromium")
+        elif cls.engine in ("firefox","webkit"):
+            cls.browser = getattr(cls.runtime,cls.engine).launch()
+        else:
+            raise ValueError("AA_BROWSER muss chromium, firefox oder webkit sein")
         cls.addClassCleanup(cls.browser.close)
 
     def setUp(self):
         self.errors = []
-        self.p = self.isolated_page()
+        self.p = self.isolated_page(touch=self._testMethodName != "test_step_overview_keyboard")
         self.field = self.p.locator('[id^="taetigkeit-"]').first
 
-    def isolated_page(self):
+    def isolated_page(self, touch=True):
         context = self.browser.new_context(viewport={"width": 360, "height": 780},
-                                           is_mobile=True, has_touch=True, service_workers="block")
+                                           is_mobile=touch and self.engine != "firefox", has_touch=touch,
+                                           service_workers="block")
         self.addCleanup(context.close)
         p = context.new_page()
         p.on("pageerror", lambda error: self.errors.append(str(error)))
@@ -37,6 +45,10 @@ class Editor(unittest.TestCase):
             if (request.method == "GET" and request.is_navigation_request()
                     and request.url == "https://app.test/index.html"):
                 return route.fulfill(path="index.html")
+            # WebKit also intercepts local object URLs for synthetic JPEGs.
+            if (request.method == "GET" and request.resource_type == "image"
+                    and request.url.startswith("blob:https://app.test/")):
+                return route.continue_()
             self.errors.append(f"Unerwartete Anfrage ({request.method} {request.resource_type})")
             route.abort()
 
@@ -294,6 +306,148 @@ class Editor(unittest.TestCase):
         self.assertEqual(steps[1]['formen'],original['formen'])
         self.assertEqual(steps[1]['bildDataUrl'],original['bildDataUrl'])
 
+    def long_instruction(self):
+        titles = ["Prüfplatz vorbereiten","Gehäuse auf Sicht prüfen","Auflage reinigen",
+                  "Muster ausrichten","Grundplatte einsetzen","Dichtung kontrollieren",
+                  "Abdeckung auflegen","Führung prüfen","Passung kontrollieren",
+                  "Position markieren","Kennzeichnung lesen","Gehäuse schließen",
+                  "Oberfläche kontrollieren","Maß prüfen","Prüfwert eintragen",
+                  "Sichtprüfung abschließen","Etikett drucken","Etikett anbringen",
+                  "Seriennummer abgleichen","Muster fotografieren","Prüfbogen ergänzen",
+                  "Verpackung prüfen","Prüfmuster einlegen","Prüfplatz aufräumen"]
+        self.p.evaluate("""async titles => {
+            const draft=defaultStand(false);
+            draft.docNr='AA-T-007'; draft.docTitel='Montage des Prüfmusters';
+            draft.docArbeitsplatz='Prüfplatz 02'; draft.docFirma='Musterbetrieb';
+            draft.psaFeld='Hinweis für das Testmuster'; draft.logoDataUrl='';
+            const canvas=document.createElement('canvas');
+            canvas.width=192; canvas.height=128;
+            const c=canvas.getContext('2d');
+            c.fillStyle='#cedde7'; c.fillRect(0,0,192,128);
+            c.fillStyle='#396688'; c.fillRect(28,36,136,56);
+            c.fillStyle='#edf4ff'; c.fillRect(88,28,16,72);
+            const picture=canvas.toDataURL('image/jpeg');
+            draft.schritte=titles.map((title,i)=>({...emptyStep(),kurztitel:title,
+              taetigkeit:[3,11,19].includes(i)?'':title+' und Ergebnis prüfen.',
+              werkzeuge:i===17?'Etikettenspender':'', sicherheit:i===5?'Testhinweis':'',
+              bildDataUrl:[0,5,11,17,21].includes(i)?null:picture}));
+            applyStand(draft);
+            await waitForImages();
+            await speichernLokal(true);
+        }""", titles)
+
+    def test_step_overview(self):
+        p = self.p
+        self.long_instruction()
+        jump=p.locator("#stepJumpBtn")
+        rows=p.locator(".overview-row:visible")
+        for width in [320,390]:
+            with self.subTest(width=width):
+                p.set_viewport_size({"width":width,"height":844})
+                expect(p.locator("#stepPosition")).to_have_text("Schritt 1 von 24")
+                self.assertEqual(p.evaluate("document.documentElement.scrollWidth"),width)
+                jump.tap()
+                expect(rows).to_have_count(24)
+                expect(p.locator("#overviewProgress")).to_have_text("17 von 24 mit Bild und Text")
+                self.assertTrue(p.evaluate("""() => ['stepOverview','overviewList'].every(id=>{
+                    const el=document.getElementById(id); return el.scrollWidth===el.clientWidth;
+                })"""))
+                for selector in [".step-navigation button","#overviewFilters button","#closeOverview",".overview-row:visible"]:
+                    self.assertTrue(p.locator(selector).evaluate_all("""(buttons) =>
+                        buttons.length>0 && buttons.every(b=> {
+                            const r=b.getBoundingClientRect();return r.height>=44 && r.width>=44 &&
+                              r.left>=0 && r.right<=innerWidth+1;
+                        })"""),selector)
+                p.locator('[data-filter="picture"]').tap()
+                expect(rows).to_have_count(5)
+                p.locator("#overviewSearch").fill("Etikett")
+                expect(rows).to_have_count(1)
+                rows.first.tap()
+                expect(p.locator("#stepPosition")).to_have_text("Schritt 18 von 24")
+                expect(p.locator(".step-open .step-toggle")).to_be_in_viewport()
+                expect(p.locator(".step-open .step-summary-title")).to_have_text("Etikett anbringen")
+                jump.tap()
+                expect(p.locator('.overview-row[aria-current="step"]')).to_be_in_viewport()
+                p.locator("#overviewSearch").fill("1")
+                rows.first.tap()
+                expect(p.locator("#stepPosition")).to_have_text("Schritt 1 von 24")
+
+    def test_step_overview_keyboard(self):
+        p = self.p
+        self.long_instruction()
+        jump=p.locator("#stepJumpBtn")
+        search=p.locator("#overviewSearch")
+        for width in [1366,1440]:
+            with self.subTest(width=width):
+                p.set_viewport_size({"width":width,"height":850})
+                before=p.evaluate("saveSeq")
+                jump.press("Enter")
+                expect(search).to_be_focused()
+                p.keyboard.type("18")
+                p.keyboard.press("Enter")
+                expect(p.locator("#stepPosition")).to_have_text("Schritt 18 von 24")
+                expect(p.locator(".step-open .step-toggle")).to_be_focused()
+                expect(p.locator(".step-open .step-toggle")).to_be_in_viewport()
+                jump.press("Space")
+                search.fill("TESTHINWEIS")
+                expect(p.locator(".overview-row:visible")).to_have_count(1)
+                p.keyboard.press("ArrowDown")
+                expect(p.locator(".overview-row:visible")).to_be_focused()
+                p.keyboard.press("ArrowUp")
+                expect(search).to_be_focused()
+                search.fill("Kein Treffer")
+                expect(p.locator("#overviewEmpty")).to_be_visible()
+                p.locator("#overviewClear").press("Enter")
+                expect(search).to_be_focused()
+                search.fill("Etikettenspender")
+                expect(p.locator(".overview-row:visible")).to_contain_text("Etikett anbringen")
+                p.keyboard.press("Escape")
+                expect(jump).to_be_focused()
+                expect(p.locator("#stepOverview")).not_to_be_visible()
+                jump.press("Enter")
+                search.fill("Schritt 1")
+                p.keyboard.press("Enter")
+                expect(p.locator("#stepPosition")).to_have_text("Schritt 1 von 24")
+                self.assertEqual(p.evaluate("saveSeq"),before)
+
+    def test_step_overview_status(self):
+        p=self.p
+        self.long_instruction()
+        jump=p.locator("#stepJumpBtn")
+        rows=p.locator(".overview-row:visible")
+        jump.click()
+        p.locator('[data-filter="text"]').click()
+        expect(rows).to_have_count(3)
+        rows.first.click()
+        expect(p.locator("#stepPosition")).to_have_text("Schritt 4 von 24")
+        p.locator('.step-open [id^="taetigkeit-"]').fill("Muster ausrichten")
+        p.locator('.step-open [id^="kurztitel-"]').fill("<b>Prüfmuster</b>")
+        p.locator('.step-open .move-up').click()
+        jump.click()
+        expect(p.locator("#overviewProgress")).to_have_text("18 von 24 mit Bild und Text")
+        expect(p.locator('[data-filter="text"] span')).to_have_text("2")
+        p.locator("#overviewSearch").fill("3")
+        expect(rows).to_have_count(1)
+        expect(rows.locator(".overview-name")).to_have_text("<b>Prüfmuster</b>")
+        self.assertEqual(rows.locator("b").count(),0)
+        rows.first.click()
+        p.locator(".step-open .duplicate-step").click()
+        jump.click()
+        expect(rows).to_have_count(25)
+        expect(p.locator("#overviewCurrent")).to_contain_text("Schritt 4")
+        p.locator("#closeOverview").click()
+        p.once("dialog", lambda d:d.accept())
+        p.locator(".step-open .delete-step").click()
+        jump.click()
+        expect(rows).to_have_count(24)
+        expect(p.locator("#overviewProgress")).to_have_text("18 von 24 mit Bild und Text")
+        p.locator("#closeOverview").click()
+        p.reload()
+        expect(jump).to_be_visible()
+        p.wait_for_function("Object.values(bildStatus).every(st=>!st.pending)")
+        jump.click()
+        expect(p.locator("#overviewProgress")).to_have_text("18 von 24 mit Bild und Text")
+
     def test_mobile(self):
         p = self.p
         p.click("#kopfSummary")
@@ -346,6 +500,47 @@ class Editor(unittest.TestCase):
         expect(p.locator("#speicherStatus")).to_contain_text("großer Bildspeicher")
         p.reload()
         expect(self.field).to_have_value("Fallback")
+
+    def test_storage_warning_and_portable_copy(self):
+        p = self.p
+        self.field.fill("Vorher")
+        p.evaluate("""() => {
+            db.close(); db=null;
+            Storage.prototype.setItem=()=>{throw Error('quota')};
+        }""")
+        self.field.fill("Noch nicht gesichert")
+        health = p.locator("#localDraftHealth")
+        expect(health).to_contain_text("nicht gesichert")
+        p.click("#previewTab")
+        expect(p.locator("#speicherStatus")).to_contain_text("aktuell")
+        expect(health).to_contain_text("nicht gesichert")
+        p.click("#manageDraftBtn")
+        with p.expect_download() as download:
+            p.click("#backupBtn")
+        expect(health).to_contain_text("nicht gesichert")
+        saved = json.loads(download.value.path().read_bytes())
+        self.assertEqual(saved["schritte"][0]["taetigkeit"],"Noch nicht gesichert")
+        self.assertEqual(p.evaluate("readLocal(STORAGE_KEY).schritte[0].taetigkeit"),"Vorher")
+
+    def test_stale_dictation_cannot_change_import(self):
+        p = self.p
+        p.evaluate("""() => {
+          window.SpeechRecognition = class {
+            start() { window.delayed = this; }
+            abort() {}
+          };
+          einsprechen('psaFeld',document.querySelector('[data-speech="psaFeld"]'));
+        }""")
+        p.once("dialog", lambda d:d.accept())
+        self.load_json(p, {"version":3,"psaFeld":"Neu","schritte":[{"taetigkeit":"Anderer"}]})
+        expect(self.field).to_have_value("Anderer")
+        p.evaluate("""() => {
+          delayed.onresult?.({results:[[{transcript:"Alt"}]]});
+          delayed.onend?.();
+        }""")
+        expect(p.locator("#psaFeld")).to_have_value("Neu")
+        p.reload()
+        expect(p.locator("#psaFeld")).to_have_value("Neu")
 
     def test_import_quota(self):
         p = self.p
@@ -416,6 +611,109 @@ class Editor(unittest.TestCase):
         expect(self.field).to_have_value("Markierung")
         self.assertEqual(p.evaluate("collectStand().schritte[0].formen[0].nummer"), 1)
 
+    @staticmethod
+    def load_json(page, draft):
+        data = draft if isinstance(draft, bytes) else json.dumps(draft).encode()
+        page.set_input_files("#restoreFile", {"name":"synthetisch.json",
+                                             "mimeType":"application/json","buffer":data})
+        expect(page.locator("#saveBtn")).to_be_enabled()
+
+    def test_unreadable_local_photo_rescue(self):
+        p = self.p
+        self.field.fill("Text bleibt erhalten")
+        p.evaluate("""() => {
+            const draft = readLocal(STORAGE_KEY);
+            draft.schritte[0].bildDataUrl = 'data:image/png;base64,AAAA';
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(draft));
+        }""")
+        p.reload()
+        expect(self.field).to_have_value("Text bleibt erhalten")
+        p.click("#manageDraftBtn")
+        questions = []
+        p.once("dialog", lambda d:(questions.append(d.message), d.accept()))
+        with p.expect_download() as job:
+            p.click("#backupBtn")
+        self.assertIn("nicht wiederherstellen",questions[0])
+        self.assertTrue(job.value.suggested_filename.endswith("_Rohkopie.json"))
+        raw = json.loads(job.value.path().read_bytes())
+        self.assertEqual(raw["schritte"][0]["taetigkeit"],"Text bleibt erhalten")
+        self.assertEqual(raw["schritte"][0]["bildDataUrl"],"data:image/png;base64,AAAA")
+        expect(p.locator("#backupResult")).to_contain_text("Nur Rohkopie")
+        expect(p.locator("#backupResult")).to_have_attribute("data-kind","error")
+        expect(self.field).to_have_value("Text bleibt erhalten")
+
+    def test_backup_rejects_unusable_file_before_confirmation(self):
+        p = self.p
+        self.field.fill("Vorher")
+        responses = []
+        p.on("dialog", lambda d: (responses.append(d.type), d.dismiss()))
+        for part in [{"docStand":"2026-02-29"}, {"freigegebenDurch":False},
+                     {"schritte":[{"formen":[{"typ":"nummer"}]}]},
+                     {"schritte":[{"bildDataUrl":"data:image/png;base64,AAAA"}]}]:
+            self.load_json(p, {"version":3,"schritte":[{"taetigkeit":"Anderer"}], **part})
+            self.assertEqual(responses, [])
+            expect(p.locator("#speicherStatus")).to_have_attribute("data-kind", "error")
+            expect(self.field).to_have_value("Vorher")
+        self.load_json(p, b'{"docTitel":"UNVERTRAULICHES_TESTWORT",')
+        expect(p.locator("#speicherStatus")).to_contain_text("JSON")
+        expect(p.locator("#speicherStatus")).not_to_contain_text("UNVERTRAULICHES_TESTWORT")
+        p.reload()
+        expect(self.field).to_have_value("Vorher")
+
+    def test_reject_checksum_and_cancel_recovery(self):
+        p = self.p
+        self.field.fill("Probe vor Sicherung")
+        p.click(".draft-tools summary")
+        with p.expect_download() as job:
+            p.click("#backupBtn")
+        raw = json.loads(job.value.path().read_bytes())
+        self.field.fill("Aktueller Stand")
+        dialogs = []
+        p.on("dialog", lambda d: (dialogs.append(d.message), d.dismiss()))
+        self.load_json(p, {**raw, "docTitel":"Anderer Titel"})
+        self.assertEqual(dialogs, [])
+        expect(p.locator("#speicherStatus")).to_contain_text("Prüfsumme")
+        self.load_json(p, raw)
+        self.assertEqual(len(dialogs), 1)
+        self.assertIn("1 Arbeitsschritt", dialogs[0])
+        self.assertIn("Prüfsumme stimmt", dialogs[0])
+        expect(self.field).to_have_value("Aktueller Stand")
+        p.reload()
+        expect(self.field).to_have_value("Aktueller Stand")
+
+    def test_corrupt_primary_retained_while_recovering_idb(self):
+        p = self.p
+        self.field.fill("Gute Fassung")
+        p.evaluate("""async () => {
+          await dbWrite(collectStand());
+          localStorage.setItem(STORAGE_KEY, '{Kaputt');
+        }""")
+        p.reload()
+        expect(self.field).to_have_value("Gute Fassung")
+        self.field.fill("Wiederhergestellte Fassung")
+        p.click("#saveBtn")
+        expect(p.locator("#speicherStatus")).to_have_attribute("data-kind", "ok")
+        self.assertEqual(p.evaluate("localStorage.getItem(STORAGE_KEY)"), "{Kaputt")
+        p.reload()
+        expect(self.field).to_have_value("Wiederhergestellte Fassung")
+
+    def test_image_failure_during_restore(self):
+        p = self.p
+        self.field.fill("Bleibt erhalten")
+        url = p.evaluate("""() => document.createElement('canvas').toDataURL('image/png')""")
+        p.evaluate("""() => {
+          const decode = loadImage;
+          let count = 0;
+          loadImage = src => ++count === 2 ? Promise.reject(Error('Bild unterbrochen')) : decode(src);
+        }""")
+        p.once("dialog", lambda d:d.accept())
+        self.load_json(p, {"version":3, "logoDataUrl":"",
+                           "schritte":[{"bildDataUrl":url,"taetigkeit":"Fehlerfall"}]})
+        expect(self.field).to_have_value("Bleibt erhalten")
+        expect(p.locator("#speicherStatus")).to_have_attribute("data-kind", "error")
+        p.reload()
+        expect(self.field).to_have_value("Bleibt erhalten")
+
     def test_backup_new_profile(self):
         p = self.p
         self.field.fill("Prüfprofil A")
@@ -423,21 +721,38 @@ class Editor(unittest.TestCase):
         p.locator(".tool-number").tap()
         p.locator("canvas").tap()
         p.locator('input[type="range"]:visible').press("PageUp")
-        original = p.evaluate("collectStand().schritte[0]")
-        p.click(".draft-tools summary")
+        p.click("#addStepBtn")
+        p.locator('.step-open [id^="taetigkeit-"]').fill("Zweiter Schritt")
+        self.upload_jpeg(800,600)
+        p.locator(".step-open .tool-number").tap()
+        p.locator(".step-open canvas").tap()
+        original = p.evaluate("collectStand().schritte")
+        self.assertNotEqual(original[0]["bildDataUrl"], original[1]["bildDataUrl"])
+        self.assertGreater(original[0]["view"]["zoom"], 1)
+        self.assertTrue(all(step["formen"] for step in original))
+        p.click("#manageDraftBtn")
+        expect(p.locator("#backupBtn")).to_be_visible()
         with p.expect_download() as download:
             p.click("#backupBtn")
+        expect(p.locator("#backupResult")).to_contain_text("2 Fotos · 2 Markierungen")
 
         other = self.isolated_page()
         other_field = other.locator('[id^="taetigkeit-"]').first
         expect(other_field).to_have_value("")
-        other.once("dialog", lambda dialog: dialog.accept())
-        other.set_input_files("#restoreFile", str(download.value.path()))
+        dialogs = []
+        other.once("dialog", lambda d: (dialogs.append(d.message), d.accept()))
+        other.click("#manageDraftBtn")
+        with other.expect_file_chooser() as picker:
+            other.click("#restoreBtn")
+        picker.value.set_files(str(download.value.path()))
         expect(other.locator("#speicherStatus")).to_contain_text("aus Sicherung geladen")
+        self.assertIn("2 Arbeitsschritte · 2 Fotos · 2 Markierungen",dialogs[0])
         other.reload()
-        expect(other.locator(".edit-photo")).to_be_enabled()
-        self.assertEqual(other.evaluate("collectStand().schritte[0]"), original)
+        other.wait_for_function("Object.values(bildStatus).filter(st=>st.bild).length===2")
+        self.assertTrue(other.evaluate("collectStand().schritte") == original)
         other_field.fill("Prüfprofil B")
+        other.reload()
+        expect(other_field).to_have_value("Prüfprofil B")
         p.reload()
         expect(self.field).to_have_value("Prüfprofil A")
 

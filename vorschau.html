@@ -55,6 +55,11 @@
     .tab { border: 0; color: var(--muted); background: transparent; }
     .tab[aria-selected="true"] { background: white; color: var(--text); box-shadow: 0 1px 3px #0f172a18; }
     .status-note { min-height: 23px; margin: 2px 2px 13px; font-size: 13px; color: var(--muted); }
+    .draft-access { display:flex; align-items:center; gap:4px 10px; flex-wrap:wrap; margin-top:-6px; }
+    #localDraftHealth { flex:1 1 11em; }
+    #localDraftHealth[data-error] { color:var(--danger); font-weight:700; }
+    #manageDraftBtn { font-size:14px; padding:6px 10px; color:var(--accent); min-height:44px; }
+    #backupResult[data-kind="error"] { color:var(--danger); font-weight:700; }
     #draftConflict { background:white; padding:8px; border:1px solid currentColor; border-radius:var(--radius); }
     #conflictBackup { display:block; margin-top:6px; max-width:100%; }
     @media screen and (min-height:640px) {
@@ -394,6 +399,107 @@
         overflow-wrap: anywhere;
       }
     }
+    /* The overview stays outside the editable document and A4 layout. */
+    @media screen {
+      :root #editorPanel #stepJumpBtn {
+        min-width: 0; justify-self: center; gap: 14px; padding: 6px 16px;
+        background: var(--form-pale); border: 1px solid #b7ceec; color: var(--form-blue);
+      }
+      :root #editorPanel #stepJumpBtn:hover { background: #dceaff; }
+      #stepJumpBtn .step-position { color: var(--form-ink); }
+      .step-jump-label { display: inline-flex; align-items: center; gap: 6px; }
+      #stepOverview {
+        width: min(660px, calc(100% - 24px)); max-width: none; max-height: 88vh;
+        max-height: min(760px, 90dvh); padding: 0; border: 0; border-radius: 18px;
+        background: #fff; color: var(--form-ink); font-family: var(--form-font);
+        box-shadow: 0 18px 56px #0e253948; overflow: auto; overscroll-behavior: contain;
+      }
+      #stepOverview[open] { display: flex; flex-direction: column; }
+      #stepOverview::backdrop { background: #112c4475; }
+      #stepOverview .overview-head { padding: 16px 22px 14px; flex: none; }
+      .overview-heading, .overview-progress, .overview-list-head {
+        display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      }
+      :root #editorPanel #overviewTitle {
+        margin: 0; font-size: 23px; letter-spacing: -.025em; color: var(--form-ink); outline: none;
+      }
+      #closeOverview { min-height: 44px; width: 44px; padding: 0; flex: none; }
+      .overview-progress { justify-content: flex-start; font-size: 14px; color: var(--form-note); }
+      #overviewMeter {
+        appearance: none; flex: 1; min-width: 0; max-width: 138px; height: 7px;
+        border: 0; border-radius: 5px; background: #e4edf3; overflow: hidden;
+      }
+      #overviewMeter::-webkit-progress-bar { background: #e4edf3; }
+      #overviewMeter::-webkit-progress-value { background: var(--form-mint); }
+      #overviewMeter::-moz-progress-bar { background: var(--form-mint); }
+      .overview-query { position: relative; margin: 18px 0 12px; }
+      .overview-query svg { position: absolute; top: 13px; left: 13px; color: var(--form-note); pointer-events: none; }
+      #overviewSearch {
+        width: 100%; min-width: 0; height: 46px; padding: 8px 12px 8px 42px;
+        border: 1px solid #93aabf; border-radius: 9px; color: var(--form-ink); background: white;
+      }
+      #overviewSearch::placeholder { color: var(--form-note); }
+      #overviewFilters { display: flex; flex-wrap: wrap; gap: 7px; }
+      #overviewFilters button {
+        display: flex; align-items: center; justify-content: center; gap: 8px;
+        padding: 6px 12px; min-height: 44px; border: 1px solid #c1d0dd; border-radius: 8px;
+        background: white; color: #355369; font-size: 14px; font-weight: 600; cursor: pointer;
+      }
+      #overviewFilters button span { font-size: 13px; background: #e8eef3; border-radius: 5px; padding: 3px 6px; }
+      #overviewFilters button[aria-pressed="true"] { background: var(--form-blue); border-color: var(--form-blue); color: white; }
+      #overviewFilters button[aria-pressed="true"] span { background: #ffffff30; }
+      .overview-list-head {
+        padding: 10px 22px; background: #f3f6f9; color: var(--form-note); font-size: 13px;
+        border-block: 1px solid var(--form-line); flex: none;
+      }
+      #overviewCount { font-weight: 700; color: var(--form-ink); }
+      #overviewList { overflow-y: auto; overscroll-behavior: contain; scroll-padding-block: 6px; min-height: 86px; }
+      #overviewEmpty { padding: 4px 16px 22px; text-align: center; }
+      :root #editorPanel #stepOverview .overview-row {
+        display: grid; grid-template-columns: auto minmax(0,1fr) auto 12px;
+        gap: 4px 14px; align-items: center; width: 100%; min-height: 62px; padding: 11px 22px;
+        border: 0; border-bottom: 1px solid var(--form-line); text-align: left;
+        background: white; color: var(--form-ink); cursor: pointer; scroll-margin-block: 0; outline-offset: -4px;
+      }
+      :root #editorPanel #stepOverview .overview-row[aria-current="step"] {
+        background: var(--form-pale); box-shadow: inset 4px 0 var(--form-blue);
+      }
+      :root #editorPanel #stepOverview .overview-row:hover { background: #e5effb; }
+      .overview-index {
+        display: grid; place-items: center; border-radius: 8px; width: 34px; height: 34px;
+        background: #e8eef3; color: #355369; font-weight: 700; font-size: 14px;
+      }
+      [aria-current="step"] .overview-index { background: var(--form-blue); color: white; }
+      .overview-name { font-weight: 600; font-size: 16px; overflow-wrap: anywhere; }
+      .overview-state { padding: 3px 8px; border-radius: 5px; color: #86430d; background: #fff1d9; font-size: 13px; }
+      .overview-state[data-complete="true"] { color: #075d4a; background: #e3f5ef; }
+      .overview-row::after {
+        content: ""; width: 8px; height: 8px; border: solid var(--form-note);
+        border-width: 2px 2px 0 0; transform: rotate(45deg);
+      }
+    }
+    @media screen and (max-width: 560px) {
+      :root #editorPanel #stepJumpBtn { flex-direction: column; gap: 3px; padding: 4px; width: 100%; }
+      .step-jump-label svg { width: 13px; height: 13px; }
+      #stepOverview { width: calc(100% - 16px); max-height: calc(100dvh - 24px); border-radius: 14px; }
+      #stepOverview .overview-head { padding: 12px; }
+      :root #editorPanel #overviewTitle { font-size: 21px; }
+      .overview-progress { font-size: 13px; }
+      .overview-query { margin: 14px 0 10px; }
+      #overviewFilters { gap: 4px; }
+      #overviewFilters button { flex: 1 1 auto; gap: 4px; padding: 5px; font-size: 13px; }
+      #overviewFilters button span { padding: 2px 4px; font-size: 12px; }
+      .overview-list-head { padding: 9px 12px; }
+      :root #editorPanel #stepOverview .overview-row { grid-template-columns: auto minmax(0,1fr) 12px; gap: 4px 11px; padding: 12px; }
+      .overview-row::after { grid-area: 1/3/3/4; }
+      .overview-index { grid-row: span 2; }
+      .overview-state { grid-column: 2; justify-self: start; }
+    }
+    @media screen and (max-height: 430px) {
+      #stepOverview .overview-head { padding-block: 5px; }
+      .overview-query { margin-block: 5px; }
+      #stepOverview .overview-progress, #stepOverview .overview-list-head { display: none; }
+    }
     @page { size: A4 portrait; margin: 0; }
     @media print {
       html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
@@ -433,6 +539,10 @@
       </div>
     </div>
     <div id="speicherStatus" class="status-note" role="status" aria-live="polite">Entwurf wird geladen …</div>
+    <div class="status-note draft-access">
+      <span id="localDraftHealth">Nur in diesem Browser · Für den Gerätewechsel eine Datei sichern.</span>
+      <button id="manageDraftBtn" class="btn" type="button" aria-controls="draftTools">Sichern / Laden</button>
+    </div>
     <div id="draftConflict" class="status-note" data-kind="error" role="alert" hidden>
       Ein anderer Tab hat den Entwurf geändert oder gelöscht. Hier wird nichts mehr gespeichert.
       Eigene Änderungen als JSON sichern, dann diese Seite neu laden.
@@ -537,14 +647,15 @@
         <button type="button" class="btn btn-dark" id="addStepBtn">+ Arbeitsschritt hinzufügen</button>
         <button type="button" class="btn btn-blue" id="bottomPreviewBtn">Dokumentenvorschau öffnen</button>
       </div>
-      <details class="card draft-tools">
+      <details class="card draft-tools" id="draftTools">
         <summary>Entwurf verwalten</summary>
-        <p class="hint">Deine letzte AA wird automatisch auf diesem Gerät in diesem Browser gespeichert und beim nächsten Öffnen wieder geladen. Erst „Neue AA“ beginnt einen neuen Entwurf. Beim Löschen der Browserdaten, im privaten Modus oder auf einem anderen Gerät kann der Entwurf fehlen. Eine JSON-Sicherung enthält alle Texte, Bilder, Markierungen und Bildausschnitte. Die optionale Spracheingabe nutzt die Spracherkennung des Browsers, ggf. einen Dienst des Browseranbieters.</p>
+        <p class="hint">Vor Gerätewechsel oder Löschen von Browserdaten den Entwurf als JSON sichern. Die Datei enthält Texte, Fotos und Markierungen im Klartext. Den vollständigen Download prüfen und eine Kopie geschützt außerhalb dieses Geräts ablegen. Zum Wiederherstellen „Entwurf laden“ wählen, Angaben prüfen und das Ersetzen bestätigen. Die optionale Spracheingabe kann einen Dienst des Browseranbieters verwenden.</p>
         <div class="button-row">
           <button class="btn" id="backupBtn" type="button">Entwurf sichern (.json)</button>
           <button class="btn" id="restoreBtn" type="button">Entwurf laden (.json)</button>
           <input id="restoreFile" type="file" accept=".json,application/json" hidden>
         </div>
+        <p class="hint" id="backupResult" hidden></p>
         <div id="legacyDraftControls" hidden>
           <p class="hint">Ältere Entwürfe auf diesem Gerät können als Kopie übernommen werden. Ihre Originaldaten bleiben unverändert.</p>
           <div class="button-row">
@@ -553,7 +664,50 @@
           </div>
         </div>
       </details>
-      <nav class="step-navigation" aria-label="Arbeitsschritte navigieren"><button type="button" class="btn" id="stepPrevBtn">Zurück</button><span class="step-position" id="stepPosition" aria-live="polite">Arbeitsschritte</span><button type="button" class="btn btn-blue" id="stepNextBtn">Nächster Schritt</button></nav>
+      <nav class="step-navigation" aria-label="Arbeitsschritte navigieren">
+        <button type="button" class="btn" id="stepPrevBtn">Zurück</button>
+        <button type="button" class="btn" id="stepJumpBtn" aria-controls="stepOverview" aria-haspopup="dialog">
+          <span class="step-position" id="stepPosition" aria-live="polite">Arbeitsschritte</span>
+          <span class="step-jump-label">
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M2 3h.5M2 8h.5M2 13h.5M6 3h8M6 8h8M6 13h8"/></svg>
+            Übersicht
+          </span>
+        </button>
+        <button type="button" class="btn btn-blue" id="stepNextBtn">Nächster Schritt</button>
+      </nav>
+      <dialog id="stepOverview" aria-labelledby="overviewTitle">
+        <div class="overview-head">
+          <div class="overview-heading">
+            <h2 id="overviewTitle" tabindex="-1">Schrittübersicht</h2>
+            <button type="button" class="btn" id="closeOverview" aria-label="Übersicht schließen">
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m4 4 12 12M4 16 16 4"/></svg>
+            </button>
+          </div>
+          <div class="overview-progress">
+            <span id="overviewProgress"></span>
+            <progress id="overviewMeter" aria-labelledby="overviewProgress"></progress>
+          </div>
+          <label for="overviewSearch" class="visually-hidden">Schritt nach Nummer oder Stichwort suchen</label>
+          <div class="overview-query">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="5.6"/><path d="m12 12 5 5"/></svg>
+            <input id="overviewSearch" type="search" autocomplete="off" placeholder="Nummer oder Stichwort" enterkeyhint="go" aria-controls="overviewList">
+          </div>
+          <div id="overviewFilters" role="group" aria-label="Arbeitsschritte filtern">
+            <button type="button" data-filter="all" aria-pressed="true">Alle <span></span></button>
+            <button type="button" data-filter="picture" aria-pressed="false">Bild fehlt <span></span></button>
+            <button type="button" data-filter="text" aria-pressed="false">Text fehlt <span></span></button>
+          </div>
+        </div>
+        <div class="overview-list-head">
+          <span id="overviewCount" role="status"></span>
+          <span id="overviewCurrent"></span>
+        </div>
+        <div id="overviewList" role="group" aria-label="Schritt öffnen"></div>
+        <div id="overviewEmpty" hidden>
+          <p>Kein passender Arbeitsschritt.</p>
+          <button type="button" class="btn" id="overviewClear">Suche und Filter zurücksetzen</button>
+        </div>
+      </dialog>
     </div>
     <section id="previewPanel" role="tabpanel" aria-labelledby="previewTab" hidden>
       <div class="preview-toolbar">
@@ -23960,6 +24114,17 @@ let expectedDbTime = null;
 let draftConflict = false;
 let draftChannel = null;
 let sharedDraft = false;
+let replacingDraft = false;
+
+function draftHealth(failed) {
+  // Keep the storage warning visible even when preview or Word reports success.
+  const label = globalThis.document?.getElementById?.('localDraftHealth');
+  if (!label) return;
+  label.toggleAttribute('data-error',failed);
+  label.textContent = failed
+    ? 'Lokal nicht gesichert. Offen lassen und als JSON herunterladen.'
+    : 'Nur in diesem Browser · Für den Gerätewechsel eine Datei sichern.';
+}
 
 function stopConflictingSave() {
   if (draftConflict) return;
@@ -24133,6 +24298,9 @@ async function loadInitialStand() {
   const stored=newestDraft(savedLocal,savedIDB);
   storageMode=localWritable?'localStorage':db?'indexedDB':'none';
   if(stored){
+    // A readable fallback may be the only copy. Retain damaged primary
+    // storage and continue exclusively in the independently readable store.
+    if (!localReadable && stored === savedIDB) localWritable = false;
     storageMode=stored===savedLocal?'localStorage':'indexedDB';
     if(stored===savedLocal)lastSnapshotSize=JSON.stringify(savedLocal).length;
     return {stand:normalizeStand(stored),migrated:false,readFailed,existing:true};
@@ -24144,8 +24312,10 @@ async function loadInitialStand() {
 }
 
 function scheduleSave(immediate = false) {
-  if (!ready || applyingData) return;
+  if (!ready || applyingData || replacingDraft) return;
   if (typeof navigator!=='undefined' && navigator.userActivation?.isActive) requestPersistentStorage();
+  const previousResult = globalThis.document?.getElementById?.('backupResult');
+  if (previousResult) previousResult.hidden = true;
   dirty = true;
   previewCurrent = false;
   document.body.removeAttribute('data-print-ready');
@@ -24172,14 +24342,15 @@ function speichernLokal(manual = false) {
     if (draftConflict) return false;
     if (seq === saveSeq && saveTimer === null) {
       dirty = !success;
+      draftHealth(!success);
       if (success) {
         storageMode=mode;
         if (!busy || manual) {
           const time = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-          setStatus('Automatisch gespeichert · '+time+(mode==='indexedDB'?' · großer Bildspeicher':'')+' · bleibt beim nächsten Öffnen erhalten','ok');
+          setStatus((manual?'Lokal gespeichert · ':'Automatisch gespeichert · ')+time+(mode==='indexedDB'?' · großer Bildspeicher':''),'ok');
         }
       } else {
-        setStatus('Entwurf konnte nicht gespeichert werden. Bitte als JSON sichern; der aktuelle Inhalt bleibt im geöffneten Fenster erhalten.', 'error');
+        setStatus('Entwurf konnte nicht gespeichert werden. Bitte als JSON sichern und Fenster offen lassen.', 'error');
       }
     }
     return success;
@@ -24231,7 +24402,7 @@ function writeSnapshot(snapshot,seq,finish,largePhotos) {
 }
 
 function flushPendingDraft() {
-  if(ready&&!applyingData&&dirty&&(saveTimer!==null||!savingSeq)) void speichernLokal();
+  if(ready&&!applyingData&&!replacingDraft&&dirty&&(saveTimer!==null||!savingSeq)) void speichernLokal();
 }
 
 function requestPersistentStorage() {
@@ -24412,6 +24583,7 @@ function updateStepNavigation(){
   $('stepPosition').textContent=idx<0?'Arbeitsschritte':'Schritt '+(idx+1)+' von '+cards.length;
   const complete=cards.filter(c=>stepComplete(Number(c.dataset.stepId))).length;
   $('stepCount').textContent=complete+' von '+cards.length+' mit Bild und Text';
+  if ($('stepOverview').open) refreshStepOverview();
   $('stepPrevBtn').disabled=idx<=0;
   $('stepNextBtn').textContent=idx===cards.length-1?'+ Nächster Schritt':'Nächster Schritt';
   $('stepNextBtn').disabled=idx===cards.length-1&&cards.length>=250;
@@ -24479,6 +24651,127 @@ function schrittLoeschen(nr) {
   scheduleSave();
 }
 
+// Keep the list transient. Navigation uses the card's stable ID, whereas
+// numbers in the search always refer to the current document order.
+let overviewRows = [];
+
+function overviewRow(card,index) {
+  const button = document.createElement('button');
+  button.type='button';
+  button.className='overview-row';
+  const id=Number(card.dataset.stepId);
+  if (id===activeStepId) button.setAttribute('aria-current','step');
+  const label=document.createElement('span');
+  label.className='overview-index';
+  label.textContent=String(index+1);
+  const title=document.createElement('span');
+  title.className='overview-name';
+  const status=document.createElement('span');
+  status.className='overview-state';
+  button.append(label,title,status);
+  button.addEventListener('click',()=>{
+    $('stepOverview').close();
+    setActiveStep(id,true);
+  });
+  return {id,index:index+1,card,button,title,status};
+}
+
+function refreshStepOverview() {
+  const query=$('overviewSearch').value.trim().toLocaleLowerCase('de-DE');
+  const number=/^(?:schritt\s*|#)?(\d+)$/.exec(query);
+  const filters=$('overviewFilters');
+  const active=filters.querySelector('[aria-pressed="true"]').dataset.filter;
+  const counts={all:0,picture:0,text:0};
+  let visible=0, complete=0;
+  for (const {id,index,card,button,title,status} of overviewRows) {
+    const source=card.querySelector('.step-summary-status');
+    title.textContent=card.querySelector('.step-summary-title').textContent;
+    status.textContent=source.textContent;
+    status.dataset.complete=source.dataset.complete;
+    if (source.dataset.complete==='true') complete++;
+    const matches=number ? Number(number[1])===index : !query ||
+      ['kurztitel','taetigkeit','werkzeuge','sicherheit'].some(key=>
+        $(key+'-'+id).value.toLocaleLowerCase('de-DE').includes(query));
+    const missingPicture=!bildStatus[id].bildDataUrl;
+    const missingText=!$('taetigkeit-'+id).value.trim();
+    if (matches) {
+      counts.all++;
+      if (missingPicture) counts.picture++;
+      if (missingText) counts.text++;
+    }
+    button.hidden=!matches || (active==='picture'&&!missingPicture) || (active==='text'&&!missingText);
+    if (!button.hidden) visible++;
+  }
+  for (const button of filters.querySelectorAll('button')) {
+    button.querySelector('span').textContent=String(counts[button.dataset.filter]);
+  }
+  $('overviewCount').textContent=visible+(visible===1?' Schritt':' Schritte');
+  $('overviewProgress').textContent=complete+' von '+overviewRows.length+' mit Bild und Text';
+  $('overviewMeter').max=overviewRows.length;
+  $('overviewMeter').value=complete;
+  $('overviewEmpty').hidden=visible!==0;
+  $('overviewList').hidden=!visible;
+}
+
+function bindStepOverview() {
+  const dialog=$('stepOverview'), search=$('overviewSearch'), list=$('overviewList');
+  const filters=$('overviewFilters').querySelectorAll('button');
+  const filterBy=key=>{
+    for (const button of filters) button.setAttribute('aria-pressed',String(button.dataset.filter===key));
+    refreshStepOverview();
+    list.scrollTop=0;
+  };
+  $('stepJumpBtn').addEventListener('click',()=>{
+    if (!ready || busy || dialog.open) return;
+    overviewRows=stepCards().map(overviewRow);
+    list.replaceChildren(...overviewRows.map(row=>row.button));
+    search.value='';
+    filterBy('all');
+    const current=overviewRows.find(row=>row.id===activeStepId);
+    $('overviewCurrent').textContent=current?'Aktuell · Schritt '+current.index:'';
+    // Avoid automatically summoning the on-screen keyboard on touch devices.
+    const focusSearch=matchMedia('(pointer: fine)').matches;
+    $('overviewTitle').autofocus=!focusSearch;
+    search.autofocus=focusSearch;
+    dialog.showModal();
+    current?.button.scrollIntoView({block:'nearest'});
+  });
+  $('closeOverview').addEventListener('click',() => dialog.close());
+  dialog.addEventListener('close',()=>{
+    if (dialog.open) return;
+    overviewRows=[];
+    search.value='';
+    list.replaceChildren();
+  });
+  search.addEventListener('input',()=>{
+    refreshStepOverview();
+    list.scrollTop=0;
+  });
+  for (const button of filters) button.addEventListener('click',()=>filterBy(button.dataset.filter));
+  $('overviewClear').addEventListener('click',()=>{
+    search.value='';
+    filterBy('all');
+    search.focus();
+  });
+  dialog.addEventListener('keydown',event=>{
+    if (event.isComposing || event.altKey || event.metaKey || event.ctrlKey) return;
+    if (event.key==='Escape') {
+      event.preventDefault();
+      dialog.close();
+      return;
+    }
+    const inSearch=event.target===search;
+    if (!inSearch && !list.contains(event.target)) return;
+    const enter=inSearch && event.key==='Enter';
+    if (!enter && !['ArrowUp','ArrowDown'].includes(event.key)) return;
+    event.preventDefault();
+    const rows=overviewRows.map(row=>row.button).filter(button=>!button.hidden);
+    if (enter && rows.length===1) { rows[0].click(); return; }
+    const index=rows.indexOf(event.target);
+    if (event.key==='ArrowUp') (index>0?rows[index-1]:search).focus();
+    else rows[index+1]?.focus();
+  });
+}
 function snapshot(st) {
   return { formen: clone(st.formen), view: clone(st.view) };
 }
@@ -24973,6 +25266,14 @@ async function logoLaden(event) {
   await logoPending;
 }
 
+// Browser engines may deliver a queued result or error after abort().
+function cancelDictation() {
+  const previous = recognition;
+  if (!previous) return;
+  previous.onend?.();
+  try { previous.abort(); } catch (_) {}
+}
+
 function einsprechen(feldId, button) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) { setStatus('Die Spracheingabe wird in diesem Browser nicht unterstützt. Bitte Text eintippen.', 'warning'); return; }
@@ -24987,6 +25288,7 @@ function einsprechen(feldId, button) {
     rec.lang = 'de-DE'; rec.interimResults = false; rec.continuous = false;
     button.textContent = 'Aufnahme beenden';
     rec.onresult = event => {
+      if (recognition !== rec) return;
       const field = $(feldId);
       if (!field) return;
       const words = Array.from(event.results).slice(event.resultIndex || 0).map(r => r[0].transcript).join(' ').trim();
@@ -24994,9 +25296,12 @@ function einsprechen(feldId, button) {
       field.value += (field.value && !/\s$/.test(field.value) ? ' ' : '') + words;
       field.dispatchEvent(new Event('input',{bubbles:true}));
     };
-    rec.onerror = event => setStatus('Spracheingabe nicht möglich (' + (event.error || 'Browserfehler') + '). Bitte eingeben oder erneut versuchen.', 'warning');
+    rec.onerror = event => {
+      if (recognition === rec) setStatus('Spracheingabe nicht möglich (' + (event.error || 'Browserfehler') + '). Bitte eingeben oder erneut versuchen.', 'warning');
+    };
     rec.onend = () => {
-      if (recognition === rec) recognition = null;
+      if (recognition !== rec) return;
+      recognition = null;
       button.textContent = label;
     };
     rec.start();
@@ -25566,7 +25871,7 @@ function showPanel(panel, scrollTop=false) {
 
 function setBusy(isBusy) {
   busy=isBusy;
-  for (const id of ['resetBtn','saveBtn','wordBtn','printBtn','previewTab','bottomPreviewBtn','previewImageSize']) $(id).disabled=isBusy||!ready;
+  for (const id of ['resetBtn','saveBtn','manageDraftBtn','wordBtn','printBtn','previewTab','bottomPreviewBtn','previewImageSize']) $(id).disabled=isBusy||!ready;
   if (draftConflict) {
     for (const id of ['resetBtn','saveBtn','restoreBtn','legacyV1Btn','legacyV2Btn']) $(id).disabled=true;
   }
@@ -25632,66 +25937,194 @@ async function printDocument() {
   } catch (error) {setStatus(error.message || 'Druckansicht fehlgeschlagen.','error');}
   finally {setBusy(false);}
 }
+// Portable copies remain plain V3 JSON. A checksum on new files detects
+// accidental changes, never the identity or permission of the author.
+const BACKUP_LIMIT = 120 * 1024 * 1024;
+
+async function backupDigest(json) {
+  if (!globalThis.crypto?.subtle) return null;
+  const bytes = new TextEncoder().encode(json);
+  const digest = await crypto.subtle.digest('SHA-256',bytes);
+  return Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
+}
+
+function backupSummary(stand) {
+  const count = stand.schritte.length;
+  const photos = stand.schritte.filter(s=>s.bildDataUrl).length;
+  const annotations = stand.schritte.reduce((n,s)=>n+s.formen.length,0);
+  return [
+    count + (count===1?' Arbeitsschritt':' Arbeitsschritte'),
+    photos + (photos===1?' Foto':' Fotos'),
+    annotations + (annotations===1?' Markierung':' Markierungen')
+  ].join(' · ');
+}
+
+function backupStatus(text,kind='') {
+  const result = $('backupResult');
+  result.hidden=false;
+  result.textContent=text;
+  result.dataset.kind=kind;
+  setStatus(text,kind);
+}
 
 async function backupDraft() {
-  if (!ready) return;
+  if (!ready || busy) return;
+  setBusy(true);
   try {
-    // Backups preserve the original photo and the editable vector annotations.
-    await Promise.allSettled([...Object.values(bildStatus).map(st=>st.pending).filter(Boolean),...(logoPending?[logoPending]:[])]);
-    const stand=collectStand();
-    downloadBlob(new Blob([JSON.stringify(stand,null,2)],{type:'application/json'}),fileBase(stand)+'_Entwurf.json');
-    setStatus('JSON-Sicherung einschließlich Fotos und Markierungen erstellt.','ok');
-  } catch (error) {setStatus('Sicherung konnte nicht erstellt werden.','error');}
+    backupStatus('Fotos und Entwurf werden geprüft …');
+    let unreadable=false;
+    try {
+      await waitForImages();
+      if (logoDataUrl) await loadImage(logoDataUrl);
+    } catch {unreadable=true;}
+    const stand = collectStand();
+    const json = JSON.stringify(stand);
+    const plain = new Blob([json],{type:'application/json'});
+    if (unreadable || plain.size>BACKUP_LIMIT) {
+      // Preserve the ability to rescue text and intact photos, even if a
+      // damaged local draft cannot be imported as a whole.
+      const problem=plain.size>BACKUP_LIMIT
+        ? 'Der Entwurf ist größer als die Ladegrenze von 120 MiB.'
+        : 'Mindestens ein Foto oder Logo ist nicht lesbar.';
+      const accepted=confirm(problem+' Die App kann diese Datei so nicht wiederherstellen. Trotzdem eine Rohkopie mit den vorhandenen Texten und Bilddaten herunterladen?');
+      if (accepted) downloadBlob(plain,fileBase(stand)+'_Rohkopie.json');
+      backupStatus(problem+(accepted?' Nur Rohkopie angefordert.':' Keine Datei angefordert.')+
+        ' Entwurf offen lassen und die Bilder prüfen.','error');
+      return;
+    }
+    const sum = await backupDigest(json);
+    const checked = sum && new Blob([plain.slice(0,-1),',"pruefsummeSha256":"'+sum+'"}'],{type:plain.type});
+    // A copy just below the import limit must remain readable even when the
+    // checksum would bring its size over the limit.
+    const blob = checked && checked.size<=BACKUP_LIMIT ? checked : plain;
+    downloadBlob(blob,fileBase(stand)+'_Entwurf.json');
+    backupStatus(backupSummary(stand)+' · Download gestartet'+(blob===plain?' ohne Prüfsumme':'')+
+      '. Bitte Datei prüfen und geschützt außerhalb des Geräts sichern.',blob===plain?'warning':'ok');
+  } catch {
+    backupStatus('Sicherung fehlgeschlagen. Fotos und Logo prüfen, Entwurf offen lassen und erneut versuchen.','error');
+  } finally {setBusy(false);}
+}
+
+// Normalisation remains tolerant when reading historical V1/V2 data. For
+// portable V3 copies reject invalid values that would silently disappear.
+function validateBackupFields(raw,stand) {
+  if (Number(raw.version)!==DATA_VERSION) return;
+  if (!raw.schritte.length) throw Error('Die Sicherung enthält keine Arbeitsschritte.');
+  for (const id of [...META_IDS,'verteilerAlt']) {
+    if (raw[id]!==undefined && typeof raw[id]!=='string') throw Error('Ungültiges Textfeld in den Dokumentdaten.');
+  }
+  for (const id of ['docStand','erstelltDatum','freigegebenDatum']) {
+    const day = stand[id];
+    if (day && (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day.startsWith('0000-') ||
+      !Number.isFinite(Date.parse(day)) || new Date(day).toISOString().slice(0,10)!==day)) {
+      throw Error('Ungültiges Datum in den Dokumentdaten. Die Übernahme wurde abgebrochen.');
+    }
+  }
+  raw.schritte.forEach((s,i)=>{
+    const step = stand.schritte[i];
+    const badText = ['kurztitel','taetigkeit','werkzeuge','sicherheit']
+      .some(id=>s[id]!==undefined && s[id]!==step[id]);
+    const badForms = s.formen!==undefined && (!Array.isArray(s.formen) || s.formen.length!==step.formen.length);
+    const badHistory = s.verlauf!==undefined && (!Array.isArray(s.verlauf) || s.verlauf.length!==step.verlauf.length ||
+      s.verlauf.some((h,j)=>h.formen.length!==step.verlauf[j].formen.length));
+    if (badText || badForms || badHistory) throw Error('Text oder Markierungen in Schritt '+(i+1)+' sind unvollständig. Bitte eine andere Sicherung wählen.');
+  });
+}
+
+async function readBackup(file) {
+  if (file.size>BACKUP_LIMIT) throw Error('Die Sicherung ist größer als 120 MiB.');
+  let raw;
+  try {
+    const bytes=await file.arrayBuffer();
+    raw=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
+  } catch {
+    throw Error('Die JSON-Datei ist unvollständig oder nicht lesbar. Bitte eine andere Sicherung wählen.');
+  }
+  const hasDigest = raw!==null && typeof raw==='object' && Object.hasOwn(raw,'pruefsummeSha256');
+  if (hasDigest) {
+    const expected = raw.pruefsummeSha256;
+    delete raw.pruefsummeSha256;
+    if (typeof expected!=='string' || !/^[a-f0-9]{64}$/.test(expected)) throw Error('Ungültige Prüfsumme.');
+    const actual = await backupDigest(JSON.stringify(raw));
+    if (!actual) throw Error('Prüfsumme nicht prüfbar. Bitte die App über ihre geschützte Adresse öffnen.');
+    if (actual!==expected) throw Error('Prüfsumme stimmt nicht. Die Sicherung wurde verändert oder beschädigt.');
+  }
+  const stand = normalizeStand(raw);
+  validateBackupFields(raw,stand);
+  return {stand,source:hasDigest?'Prüfsumme stimmt.':'Datei ohne Prüfsumme.'};
 }
 
 async function validateDraftImages(stand) {
-  // Check every embedded image before replacing the visible or saved draft.
-  // Decode sequentially to limit peak memory during validation.
-  if (stand.logoDataUrl) await loadImage(stand.logoDataUrl);
-  for (const step of stand.schritte) {
-    if (step.bildDataUrl) await loadImage(step.bildDataUrl);
+  if (stand.logoDataUrl) {
+    try {await loadImage(stand.logoDataUrl);}
+    catch {throw Error('Das Logo in der Sicherung ist nicht lesbar.');}
+  }
+  for (const [index,step] of stand.schritte.entries()) {
+    if (!step.bildDataUrl) continue;
+    try {await loadImage(step.bildDataUrl);}
+    catch {throw Error('Foto in Schritt '+(index+1)+' ist nicht lesbar.');}
   }
 }
 
-async function replaceFromBackup(stand,message) {
+async function replaceFromBackup(stand,message,source) {
   await validateDraftImages(stand);
+  // Limit untrusted labels to one line in the native confirmation dialog.
+  const name=[stand.docNr,stand.docTitel].filter(Boolean).join(' · ')
+    .replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu,' ').slice(0,120) || 'Ohne Bezeichnung';
+  if (!confirm([name,backupSummary(stand),source,'',
+    'Den aktuellen Entwurf ersetzen? Bei Abbrechen bleibt er geöffnet.'].join('\n'))) {
+    backupStatus('Übernahme abgebrochen. Der aktuelle Entwurf bleibt geöffnet.');
+    return;
+  }
   const pending=Object.values(bildStatus).map(st=>st.pending).filter(Boolean);
-  if(logoPending)pending.push(logoPending);
+  if (logoPending) pending.push(logoPending);
   await Promise.allSettled(pending);
   const previous=collectStand(), protectedBefore=storageProtected, wasDirty=dirty;
-  if(await adoptDraft(stand,message))return;
+  if (await adoptDraft(stand,message)) {
+    backupStatus(message+' '+backupSummary(stand),'ok');
+    return;
+  }
   storageProtected=protectedBefore;
   applyStand(previous);
   dirty=wasDirty;
-  if(wasDirty)scheduleSave();
-  setStatus('Übernahme nicht gespeichert. Der vorherige Entwurf bleibt geöffnet. Bitte als JSON sichern.','error');
+  if (wasDirty) scheduleSave();
+  backupStatus('Übernahme nicht gespeichert. Der vorherige Entwurf bleibt geöffnet. Bitte als JSON sichern.','error');
 }
 
 async function adoptDraft(stand,successMessage) {
-  if (recognition) {try{recognition.abort();}catch(_){}}
-  storageProtected=false;
-  applyStand(stand); showPanel('edit',true);
-  await Promise.allSettled(Object.values(bildStatus).map(st=>st.pending).filter(Boolean));
-  const saved=await speichernLokal(true);
-  if (saved) setStatus(successMessage,'ok');
-  return saved;
+  if (draftConflict) return false;
+  cancelDictation();
+  clearTimeout(saveTimer);
+  saveTimer=null;
+  replacingDraft=true;
+  try {
+    storageProtected=false;
+    // Trust the receiving browser's clock for the new local revision.
+    applyStand({...stand,updatedAt:0});
+    showPanel('edit',true);
+    // A second decode may still fail under memory pressure. Do not let a
+    // pending autosave or pagehide commit a partially restored document.
+    await waitForImages();
+    const saved=await speichernLokal(true);
+    if (saved) setStatus(successMessage,'ok');
+    return saved;
+  } catch {
+    return false;
+  } finally {replacingDraft=false;}
 }
 
 async function importDraft(event) {
   const file=event.target.files && event.target.files[0];
   event.target.value='';
-  if (!file || !ready || busy) return;
+  if (!file || !ready || busy || draftConflict) return;
   setBusy(true);
   try {
-    if (file.size>120*1024*1024) throw new Error('Die Sicherung ist größer als 120 MB.');
-    const parsed=normalizeStand(JSON.parse(await file.text()));
-    if (!confirm('Den aktuellen Entwurf durch die ausgewählte Sicherung ersetzen?')) return;
-    setStatus('Entwurf und Fotos werden geladen …');
-    await replaceFromBackup(parsed,'Entwurf aus Sicherung geladen.');
-  } catch (error) {setStatus(error.message || 'Sicherung konnte nicht geladen werden.','error');}
+    backupStatus('Sicherung und Fotos werden geprüft …');
+    const {stand,source}=await readBackup(file);
+    await replaceFromBackup(stand,'Entwurf aus Sicherung geladen.',source);
+  } catch (error) {backupStatus(error.message || 'Sicherung konnte nicht geladen werden.','error');}
   finally {setBusy(false);}
 }
-
 async function restorePreviousDraft(source) {
   if(!ready||busy)return;
   setBusy(true);
@@ -25701,9 +26134,8 @@ async function restorePreviousDraft(source) {
     if(!old)throw new Error('Kein älterer Entwurf in diesem Browser verfügbar.');
     const normalized=normalizeStand(old);
     const label=source==='v1'?'GitHub-Version V1':'Testversion V2';
-    if(!confirm('Den aktuellen Entwurf durch eine Kopie aus der '+label+' ersetzen? Der alte Entwurf bleibt erhalten.'))return;
     setStatus('Älterer Entwurf wird übernommen …');
-    await replaceFromBackup(normalized,'Entwurf aus der '+label+' übernommen. Ursprünglicher Entwurf unverändert.');
+    await replaceFromBackup(normalized,'Entwurf aus der '+label+' übernommen. Ursprünglicher Entwurf unverändert.',label+' · Original bleibt erhalten.');
   }catch(e){setStatus(e.message,'error');}
   finally{updatePreviousDraftControls();setBusy(false);}
 }
@@ -25712,7 +26144,7 @@ async function entwurfZuruecksetzen() {
   if (!ready || busy) return;
   if (!confirm('Eine neue Arbeitsanweisung beginnen? Der bisherige Entwurf wird ersetzt. Falls du ihn später weiterbearbeiten möchtest, sichere ihn zuerst als JSON. Unternehmen, Logo, Verteiler, Ersteller und Bildgröße werden übernommen.')) return;
   setBusy(true);
-  if (recognition) {try{recognition.abort();}catch(_){}}
+  cancelDictation();
   try{
     await Promise.allSettled([...Object.values(bildStatus).map(st=>st.pending).filter(Boolean),...(logoPending?[logoPending]:[])]);
     const previous=collectStand(), wasProtected=storageProtected, next=defaultStand(false);
@@ -25738,6 +26170,7 @@ async function entwurfZuruecksetzen() {
 
 function bindUI() {
   bindVerteilerUI();
+  bindStepOverview();
   watchDraft();
   $('conflictBackup').addEventListener('click',()=>{void backupDraft();});
   for (const id of META_IDS) {
@@ -25777,6 +26210,13 @@ function bindUI() {
     $('actualSizeBtn').setAttribute('aria-pressed',String(zoom==='actual'));
     fitPreview();
   });
+  $('manageDraftBtn').addEventListener('click',()=>{
+    if (!ready || busy) return;
+    showPanel('edit');
+    $('draftTools').open=true;
+    $('draftTools').querySelector('summary').focus({preventScroll:true});
+    $('draftTools').scrollIntoView({block:'center'});
+  });
   $('backupBtn').addEventListener('click',()=>{void backupDraft();});
   $('restoreBtn').addEventListener('click',()=>$('restoreFile').click());
   $('restoreFile').addEventListener('change',event=>{void importDraft(event);});
@@ -25786,7 +26226,9 @@ function bindUI() {
   window.addEventListener('resize',fitPreview);
   window.addEventListener('keydown',event=>{
     if ((event.ctrlKey||event.metaKey) && event.key.toLowerCase()==='p') {
-      event.preventDefault(); void printDocument();
+      event.preventDefault();
+      if ($('stepOverview').open) $('stepOverview').close();
+      void printDocument();
     }
   });
   if (window.ResizeObserver) new ResizeObserver(fitPreview).observe($('previewScroll'));
@@ -25796,7 +26238,7 @@ function bindUI() {
   window.addEventListener('pagehide',flushPendingDraft);
   window.addEventListener('beforeunload',event=>{
     flushPendingDraft();
-    if (dirty || logoPending || Object.values(bildStatus).some(st=>st.pending)) {
+    if (dirty || replacingDraft || logoPending || Object.values(bildStatus).some(st=>st.pending)) {
       event.preventDefault(); event.returnValue='';
     }
   });
@@ -25819,6 +26261,7 @@ async function initialize() {
         if(await speichernLokal(true))setStatus('Entwurf aus '+(result.source==='v1'?'V1':'V2')+' vollständig übernommen. Der alte Entwurf bleibt unverändert.','ok');
       }finally{setBusy(false);}
     } else if (result.readFailed || storageMode==='none') {
+      if (storageMode==='none') draftHealth(true);
       setStatus('Lokaler Speicher eingeschränkt. Bitte den Entwurf zusätzlich als JSON sichern.','warning');
     } else if (result.existing) {
       setStatus('Letzte AA wiederhergestellt · Änderungen werden automatisch gespeichert.','ok');
@@ -25830,6 +26273,7 @@ async function initialize() {
     applyStand(defaultStand(true));
     ready=true;
     storageProtected=true;
+    draftHealth(true);
     $('initialLoading').hidden=true;
     showPanel('edit'); setBusy(false);
     updatePreviousDraftControls();

@@ -9,8 +9,8 @@ const read=name=>fs.readFile(path.join(root,name),'utf8');
 const releaseNames=['index.html','vorschau.html'];
 const dist=path.join(root,'dist');
 export const sourceOrder=Object.freeze([
-  'config.js','verteiler.js','state.js','form.js','storage.js','steps.js',
-  'bildeditor.js','speech.js','document-model.js','preview.js','word.js','export.js','app.js'
+  'config.js','verteiler.js','state.js','form.js','storage.js','steps.js','step-overview.js',
+  'bildeditor.js','speech.js','document-model.js','preview.js','word.js','export.js','backup.js','app.js'
 ]);
 const scriptSafe=s=>s.replace(/<\/script/gi,'<\\/script');
 const cssSafe=s=>s.replace(/<\/style/gi,'<\\/style');
